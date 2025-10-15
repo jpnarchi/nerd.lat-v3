@@ -1,20 +1,33 @@
 import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
 import { Button } from '../ui/button';
 import { Mic, MicOff } from 'lucide-react';
+import { useEffect } from 'react';
 
-export function MicrophoneButton({ isDisabled }: { isDisabled: boolean }) {
+export function MicrophoneButton({ isDisabled, setInput, onListeningChange }: { isDisabled: boolean, setInput: (input: string) => void, onListeningChange?: (listening: boolean) => void }) {
     const {
-        // transcript
+        transcript,
         listening,
         resetTranscript,
-        browserSupportsSpeechRecognition
+        browserSupportsSpeechRecognition,
     } = useSpeechRecognition();
+
+    // Update input whenever transcript changes
+    useEffect(() => {
+        if (transcript) {
+            setInput(transcript);
+        }
+    }, [transcript, setInput]);
+
+    // Notify parent when listening state changes
+    useEffect(() => {
+        onListeningChange?.(listening);
+    }, [listening, onListeningChange]);
 
     const startListening = () => {
         resetTranscript();
         SpeechRecognition.startListening({
             continuous: true,
-            language: 'en-US'
+            language: 'es-ES'
         });
     };
 

@@ -4,6 +4,7 @@ import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useState } from "react";
 
 const MAX_FILES = 5;
 
@@ -24,6 +25,7 @@ export function MessageInput({
     setFiles: React.Dispatch<React.SetStateAction<File[]>>,
     fileInputRef: React.RefObject<HTMLInputElement | null>,
 }) {
+    const [isTranscribing, setIsTranscribing] = useState(false);
     const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
@@ -132,7 +134,11 @@ export function MessageInput({
                         />
                         <div className="flex gap-2 justify-end items-center mt-2 flex-shrink-0">
 
-                            <MicrophoneButton isDisabled={isLoading} />
+                            <MicrophoneButton
+                                isDisabled={isLoading}
+                                setInput={setInput}
+                                onListeningChange={setIsTranscribing}
+                            />
 
                             {files.length >= MAX_FILES ? (
                                 <Tooltip>
@@ -161,7 +167,7 @@ export function MessageInput({
                                     variant="ghost"
                                     className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
                                     onClick={handleFileClick}
-                                    disabled={isLoading}
+                                    disabled={isLoading || isTranscribing}
                                 >
                                     <ClipIcon />
                                 </Button>
@@ -181,7 +187,7 @@ export function MessageInput({
                                     type="submit"
                                     size="icon"
                                     className="h-8 w-8 rounded-full cursor-pointer"
-                                    disabled={(!input.trim() && files.length === 0) || isLoading}
+                                    disabled={(!input.trim() && files.length === 0) || isLoading || isTranscribing}
                                 >
                                     <ArrowUpIcon />
                                 </Button>
