@@ -60,7 +60,7 @@ export function ChatContainer() {
 
         setIsLoading(true);
         try {
-            if (input.trim()) {
+            if (input.trim() || files.length > 0) {
                 const chatId = await createChat();
 
                 // create message 

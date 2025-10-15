@@ -172,7 +172,7 @@ export function ChatContainer({
         }
 
         setIsUploading(true);
-        if (input.trim()) {
+        if (input.trim() || files.length > 0) {
 
             const messageId = await createMessage({
                 chatId: id,
