@@ -42,14 +42,19 @@ export function DeployButton({ id, version }: { id: Id<"chats">, version: number
                         setIsLoading(true);
                         const result = await deploy({ id, version });
                         setDeploymentUrl(result.deploymentUrl);
-                        let redirectUrl = process.env.NEXT_PUBLIC_BASE_URL + "/auth/supabase-auth-callback?chatId=" + id;
-                        if (result.deploymentUrl) {
-                            redirectUrl = redirectUrl + "," + result.deploymentUrl + "/auth/supabase-auth-callback";
+
+                        // Only save redirect URL if Supabase is connected
+                        if (getSupabaseProjectId) {
+                            let redirectUrl = process.env.NEXT_PUBLIC_BASE_URL + "/auth/supabase-auth-callback?chatId=" + id;
+                            if (result.deploymentUrl) {
+                                redirectUrl = redirectUrl + "," + result.deploymentUrl + "/auth/supabase-auth-callback";
+                            }
+                            await saveRedirectUrl({
+                                redirectUrl: redirectUrl,
+                                projectId: getSupabaseProjectId
+                            });
                         }
-                        await saveRedirectUrl({
-                            redirectUrl: redirectUrl,
-                            projectId: getSupabaseProjectId || ""
-                        });
+
                         setIsSuccessDialogOpen(true);
                         toast.success("Publicado exitosamente");
                     } catch (error) {
