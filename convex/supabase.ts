@@ -8,6 +8,11 @@ async function refreshSupabaseToken(ctx: ActionCtx, redirectUri: string): Promis
 
     if (!user?.supabaseRefreshToken) {
         console.error('No refresh token available');
+        // Clear both tokens so callers can handle unauthenticated state gracefully
+        await ctx.runMutation(api.users.updateSupabaseTokens, {
+            supabaseAccessToken: undefined,
+            supabaseRefreshToken: undefined,
+        });
         return null;
     }
 
@@ -16,6 +21,11 @@ async function refreshSupabaseToken(ctx: ActionCtx, redirectUri: string): Promis
 
     if (!clientId || !clientSecret) {
         console.error('Supabase credentials not configured');
+        // Clear both tokens if we cannot refresh due to misconfiguration
+        await ctx.runMutation(api.users.updateSupabaseTokens, {
+            supabaseAccessToken: undefined,
+            supabaseRefreshToken: undefined,
+        });
         return null;
     }
 
@@ -36,6 +46,10 @@ async function refreshSupabaseToken(ctx: ActionCtx, redirectUri: string): Promis
 
         if (!result.ok) {
             // console.error('Failed to refresh token:', await result.text());
+            await ctx.runMutation(api.users.updateSupabaseTokens, {
+                supabaseAccessToken: undefined,
+                supabaseRefreshToken: undefined,
+            });
             return null;
         }
 
@@ -50,6 +64,10 @@ async function refreshSupabaseToken(ctx: ActionCtx, redirectUri: string): Promis
         return data.access_token;
     } catch (error) {
         console.error('Error refreshing token:', error);
+        await ctx.runMutation(api.users.updateSupabaseTokens, {
+            supabaseAccessToken: undefined,
+            supabaseRefreshToken: undefined,
+        });
         return null;
     }
 }

@@ -151,7 +151,7 @@ http.route({
 
         const { id, messages: allMessages }: { id: Id<"chats">; messages: UIMessage[] } = await req.json();
 
-        const messages = allMessages.slice(-6);
+        const messages = allMessages.slice(-30);
 
         // update is generating
         await ctx.runMutation(api.chats.updateIsGenerating, {
