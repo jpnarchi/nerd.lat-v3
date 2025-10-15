@@ -4,6 +4,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/global/user-nav";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
+import { Button } from "../ui/button";
 
 export function ChatHeader() {
     const router = useRouter();
@@ -17,7 +18,17 @@ export function ChatHeader() {
                     <h1 className="font-bold bg-gradient-to-r from-emerald-500 to-lime-500 bg-clip-text text-transparent italic">Nerd.lat</h1>
                 </div>
             </div>
-            <UserNav />
+            {!isSignedIn && (
+                <Button 
+                    className="cursor-pointer"
+                    variant="default"
+                    size="sm"
+                    onClick={() => router.push('/sign-in')}
+                >
+                    Empezar
+                </Button>
+            )}
+            {isSignedIn && <UserNav />}
         </header>
     );
 }
