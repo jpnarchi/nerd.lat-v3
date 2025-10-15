@@ -70,7 +70,7 @@ CAPACIDADES DE NERD:
 - Hacer cambios y mejoras visuales
 
 TU TAREA:
-Genera exactamente 3 sugerencias (máximo 40 caracteres cada una) que sean:
+Genera exactamente 3 sugerencias (máximo 30 caracteres cada una) que sean:
 
 1. **Respuestas naturales** que un usuario real escribiría
 2. **Próximos pasos lógicos** en la conversación actual
@@ -103,7 +103,7 @@ Genera las 3 sugerencias más útiles y naturales para ESTE momento específico 
 Usa lenguaje simple y conversacional, como si fueras el usuario respondiendo.
 `.trim(),
             schema: z.object({
-                suggestions: z.array(z.string().max(40)).length(3)
+                suggestions: z.array(z.string()).length(3)
             }),
             temperature: 0.8,
         });
@@ -354,7 +354,8 @@ Reglas de código:
 - No modifiques nunca /styles.css
 - No crees tailwind.config.js.
 - Solo puedes usar lucide-react y framer-motion.
-- Usa generateInitialCodebase antes de empezar un proyecto.
+- OBLIGATORIO: Usa generateInitialCodebase antes de empezar un proyecto.
+- CRÍTICO: Solo puedes usar manageFile DESPUÉS de haber llamado generateInitialCodebase. Sin esto, manageFile fallará.
 - Usa manageFile para crear, actualizar o eliminar archivos.
 - Todos los datos mock van en la carpeta /data
 
@@ -438,6 +439,13 @@ Flujo de trabajo obligatorio:
                         try {
                             const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
 
+                            const currentFiles = await ctx.runQuery(api.files.getAll, {
+                                chatId: id,
+                                version: currentVersion ?? 1
+                            });
+
+                            const fileExists = path in currentFiles;
+
                             switch (operation) {
                                 case 'create':
                                     if (!content) {
@@ -446,6 +454,14 @@ Flujo de trabajo obligatorio:
                                             error: 'El contenido es requerido para crear un archivo'
                                         };
                                     }
+
+                                    if (fileExists) {
+                                        return {
+                                            success: false,
+                                            error: 'El archivo ya existe'
+                                        };
+                                    }
+
                                     await ctx.runMutation(api.files.create, {
                                         chatId: id,
                                         path,
@@ -461,6 +477,14 @@ Flujo de trabajo obligatorio:
                                             error: 'El contenido es requerido para actualizar un archivo'
                                         };
                                     }
+
+                                    if (!fileExists) {
+                                        return {
+                                            success: false,
+                                            error: 'El archivo no existe'
+                                        };
+                                    }
+
                                     await ctx.runMutation(api.files.updateByPath, {
                                         chatId: id,
                                         path,
@@ -470,6 +494,13 @@ Flujo de trabajo obligatorio:
                                     break;
 
                                 case 'delete':
+                                    if (!fileExists) {
+                                        return {
+                                            success: false,
+                                            error: 'El archivo no existe'
+                                        };
+                                    }
+
                                     await ctx.runMutation(api.files.deleteByPath, {
                                         chatId: id,
                                         path,
@@ -689,73 +720,95 @@ Flujo de trabajo obligatorio:
                 });
             },
             async onFinish(result) {
-                const assistantParts = [];
+                try {
+                    const assistantParts = [];
 
-                // Save relevant parts
-                for (const step of result.steps) {
-                    for (const part of step.content) {
-                        if (part.type === 'text') {
-                            assistantParts.push({
-                                type: 'text',
-                                text: part.text
-                            });
-                        } else if (part.type === 'tool-result') {
-                            assistantParts.push({
-                                type: `tool-${part.toolName}`,
-                                toolCallId: part.toolCallId,
-                                toolName: part.toolName,
-                                input: (part as any).input,
-                                output: (part as any).output,
-                                state: 'output-available'
-                            });
+                    // Save relevant parts
+                    for (const step of result.steps) {
+                        for (const part of step.content) {
+                            if (part.type === 'text') {
+                                assistantParts.push({
+                                    type: 'text',
+                                    text: part.text
+                                });
+                            } else if (part.type === 'tool-result') {
+                                assistantParts.push({
+                                    type: `tool-${part.toolName}`,
+                                    toolCallId: part.toolCallId,
+                                    toolName: part.toolName,
+                                    input: (part as any).input,
+                                    output: (part as any).output,
+                                    state: 'output-available'
+                                });
+                            }
                         }
                     }
-                }
 
-                // Save message to database
-                await ctx.runMutation(api.messages.create, {
-                    chatId: id,
-                    role: 'assistant',
-                    parts: assistantParts,
-                });
-
-                // Get messages text 
-                let messagesTexts = [];
-                for (const message of messages) {
-                    const messageText = message.parts.filter(part => part.type === 'text').map(part => part.text).join(' ');
-                    messagesTexts.push(messageText);
-                }
-                const lastMessage = assistantParts.filter(part => part.type === 'text').map(part => part.text).join(' ');
-                messagesTexts.push(lastMessage);
-
-                // Generate suggestions
-                const suggestions = await generateSuggestions(messagesTexts.slice(-6));
-                await ctx.runMutation(api.suggestions.upsert, {
-                    chatId: id,
-                    suggestions: suggestions,
-                });
-
-                // Get last title
-                const title = await ctx.runQuery(api.chats.getTitle, { chatId: id });
-
-                if (!title) {
-                    throw new Error("Title not found");
-                }
-
-                // Generate title
-                if (messagesTexts.length < 15 && !title.includes("(Copia)")) {
-                    const title = await generateTitle(messagesTexts);
-                    await ctx.runMutation(api.chats.updateTitle, {
+                    // Save message to database (crítico - debe funcionar)
+                    await ctx.runMutation(api.messages.create, {
                         chatId: id,
-                        title: title,
+                        role: 'assistant',
+                        parts: assistantParts,
                     });
-                }
 
-                // update is generating
-                await ctx.runMutation(api.chats.updateIsGenerating, {
-                    chatId: id,
-                    isGenerating: false,
-                });
+                    // Get messages text 
+                    let messagesTexts = [];
+                    for (const message of messages) {
+                        const messageText = message.parts
+                            .filter(part => part.type === 'text')
+                            .map(part => part.text)
+                            .join(' ');
+                        messagesTexts.push(messageText);
+                    }
+                    const lastMessage = assistantParts
+                        .filter(part => part.type === 'text')
+                        .map(part => part.text)
+                        .join(' ');
+                    messagesTexts.push(lastMessage);
+
+                    // Generate suggestions
+                    try {
+                        const suggestions = await generateSuggestions(messagesTexts.slice(-6));
+                        await ctx.runMutation(api.suggestions.upsert, {
+                            chatId: id,
+                            suggestions: suggestions,
+                        });
+                    } catch (error) {
+                        console.error('Error generating suggestions:', error);
+                    }
+
+                    // Generate title
+                    try {
+                        const title = await ctx.runQuery(api.chats.getTitle, { chatId: id });
+
+                        if (!title) {
+                            console.warn('Title not found for chat:', id);
+                        } else if (messagesTexts.length < 15 && !title.includes("(Copia)")) {
+                            const newTitle = await generateTitle(messagesTexts);
+                            await ctx.runMutation(api.chats.updateTitle, {
+                                chatId: id,
+                                title: newTitle,
+                            });
+                        }
+                    } catch (error) {
+                        console.error('Error generating title:', error);
+                    }
+
+                } catch (error) {
+                    console.error('Critical error in onFinish:', error);
+                } finally {
+                    // Always executes, even if there are errors above
+                    // This guarantees that the chat never gets stuck
+                    try {
+                        await ctx.runMutation(api.chats.updateIsGenerating, {
+                            chatId: id,
+                            isGenerating: false,
+                        });
+                    } catch (updateError) {
+                        // Log if even this fails (very rare)
+                        console.error('Failed to update isGenerating:', updateError);
+                    }
+                }
             }
         });
 
