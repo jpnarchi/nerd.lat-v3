@@ -1,8 +1,7 @@
 "use client"
 
-import { SandpackProvider, SandpackLayout, SandpackPreview, SandpackCodeEditor, SandpackFileExplorer } from "@codesandbox/sandpack-react";
+import { SandpackProvider, SandpackLayout, SandpackPreview, SandpackCodeEditor } from "@codesandbox/sandpack-react";
 import { Button } from "../ui/button";
-
 import { ArrowLeftIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -13,6 +12,9 @@ import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "convex/react";
 import { toast } from "sonner";
 import { dependencies } from "@/lib/dependencies";
+import { DeviceSelector } from "../global/device-selector";
+import { DeviceType } from "@/lib/interfaces";
+import { getDeviceDimensions } from "@/lib/device-dimensions";
 
 export function PreviewTemplate({
     id,
@@ -25,6 +27,7 @@ export function PreviewTemplate({
     const [isDesktop, setIsDesktop] = useState(false);
     const [hasChanges, setHasChanges] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
     const router = useRouter();
 
     const saveTemplateFiles = useMutation(api.templates.saveTemplateFiles);
@@ -106,7 +109,14 @@ export function PreviewTemplate({
                 </Button>
 
                 <div className="flex gap-2">
+                    {isDesktop && (
+                        <DeviceSelector
+                            deviceType={deviceType}
+                            onDeviceChange={setDeviceType}
+                        />
+                    )}
                     <Button
+                        size="sm"
                         variant="outline"
                         className="cursor-pointer"
                         onClick={() => setShowCode(!showCode)}
@@ -115,9 +125,15 @@ export function PreviewTemplate({
                     </Button>
                 </div>
             </div>
-            <div className="flex-1 border rounded-lg overflow-hidden mt-4">
+            <div
+                className="flex-1 rounded-lg overflow-hidden mt-4 flex justify-center mx-auto"
+                style={{
+                    width: getDeviceDimensions(deviceType).width,
+                    maxWidth: '100%'
+                }}
+            >
                 <SandpackProvider
-                    key={showCode ? 'code' : 'preview'}
+                    key={`${showCode ? 'code' : 'preview'}-${deviceType}`}
                     files={initialFiles}
                     theme="dark"
                     template="react"
@@ -128,9 +144,17 @@ export function PreviewTemplate({
                     customSetup={{
                         dependencies: dependencies
                     }}
-                    style={{ height: '100%' }}
+                    style={{
+                        height: getDeviceDimensions(deviceType).height,
+                        width: getDeviceDimensions(deviceType).width,
+                        maxWidth: '100%',
+                    }}
                 >
-                    <SandpackLayout style={{ height: '100%' }}>
+                    <SandpackLayout style={{
+                        height: getDeviceDimensions(deviceType).height,
+                        width: getDeviceDimensions(deviceType).width,
+                        maxWidth: '100%'
+                    }}>
                         {!showCode && (
                             <SandpackPreview
                                 showOpenInCodeSandbox={false}

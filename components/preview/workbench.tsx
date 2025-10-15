@@ -13,6 +13,9 @@ import { WorkbenchFileExplorer } from "./custom-file-explorer";
 import { elementInspectorJs, indexJs, toasterIndexJs } from "@/lib/element-inspector-files";
 import { DeployButton } from "./deploy-button";
 import { dependencies } from "@/lib/dependencies";
+import { DeviceSelector } from "../global/device-selector";
+import { DeviceType } from "@/lib/interfaces";
+import { getDeviceDimensions } from "@/lib/device-dimensions";
 
 export function Workbench({ id, version }: { id: Id<"chats">, version: number }) {
     const isAdmin = useQuery(api.users.isAdmin);
@@ -20,6 +23,7 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
     const [showCode, setShowCode] = useState(false);
     const files = useQuery(api.files.getAll, { chatId: id, version });
     const [isDesktop, setIsDesktop] = useState(false);
+    const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
     const router = useRouter();
 
     useEffect(() => {
@@ -70,6 +74,12 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
 
                 <div className="flex gap-2">
                     {isAdmin && <CreateTemplateDialog files={files} />}
+                    {isDesktop && (
+                        <DeviceSelector
+                            deviceType={deviceType}
+                            onDeviceChange={setDeviceType}
+                        />
+                    )}
                     <Button
                         size="sm"
                         variant="outline"
@@ -81,9 +91,15 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
                     <DeployButton id={id} version={version} />
                 </div>
             </div>
-            <div className="flex-1 border rounded-lg overflow-hidden mt-4">
+            <div
+                className="flex-1 rounded-lg overflow-hidden mt-4 flex justify-center mx-auto"
+                style={{
+                    width: getDeviceDimensions(deviceType).width,
+                    maxWidth: '100%'
+                }}
+            >
                 <SandpackProvider
-                    key={showCode ? 'code' : 'preview'}
+                    key={`${showCode ? 'code' : 'preview'}-${deviceType}`}
                     files={files}
                     theme="dark"
                     template="react"
@@ -94,9 +110,17 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
                     customSetup={{
                         dependencies: dependencies
                     }}
-                    style={{ height: '100%' }}
+                    style={{
+                        height: getDeviceDimensions(deviceType).height,
+                        width: getDeviceDimensions(deviceType).width,
+                        maxWidth: '100%'
+                    }}
                 >
-                    <SandpackLayout style={{ height: '100%' }}>
+                    <SandpackLayout style={{
+                        height: getDeviceDimensions(deviceType).height,
+                        width: getDeviceDimensions(deviceType).width,
+                        maxWidth: '100%'
+                    }}>
                         {!showCode && (
                             <SandpackPreviewClient chatId={id} />
                         )}

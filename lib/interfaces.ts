@@ -22,3 +22,5 @@ export interface DbProject {
     };
     organization_id: string;
 }
+
+export type DeviceType = 'mobile' | 'tablet' | 'desktop';
