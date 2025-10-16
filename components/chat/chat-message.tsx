@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { parseAttachmentsFromText } from "@/lib/utils";
 import Image from "next/image";
 import { UserIcon } from "@/components/global/icons";
-import { Database, File, Folders, Mail, SquareDashedMousePointer, SquareFunction } from "lucide-react";
+import { Database, File, FileCode2, Folders, Mail, SquareDashedMousePointer, SquareFunction } from "lucide-react";
 import { Markdown } from "@/components/global/markdown";
 import { Attachments } from "./attachments";
 import { ToolMessage } from "./tools/tool-message";
@@ -267,32 +267,58 @@ export function ChatMessage({
                         }
                     }
 
-                    if (part.type === "tool-connectToSupabase") {
+                    if (part.type === "tool-createProject") {
                         if (part.output && part.state && part.state === 'output-available') {
+                            const response = part.output as any;
                             return (
-                                <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
-                                    <ConnectOrg
-                                        id={id}
-                                        onSupabaseProjectSelect={onSupabaseProjectSelect}
-                                        showLoader={false}
-                                        disableConnectOrg={disableConnectOrg}
+                                <div key={index}>
+                                    <ToolMessage
+                                        icon={<FileCode2 className="size-4" />}
+                                        message={"Proyecto creado exitosamente"}
+                                        isLoading={false}
                                     />
                                 </div>
                             )
                         }
                         if (isLoading) {
                             return (
-                                <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
-                                    <ConnectOrg
-                                        id={id}
-                                        onSupabaseProjectSelect={onSupabaseProjectSelect}
-                                        showLoader={true}
-                                        disableConnectOrg={disableConnectOrg}
+                                <div key={index}>
+                                    <ToolMessage
+                                        icon={<FileCode2 className="size-4" />}
+                                        message={"Creando proyecto..."}
+                                        isLoading={true}
                                     />
                                 </div>
                             )
                         }
                     }
+
+                    // if (part.type === "tool-connectToSupabase") {
+                    //     if (part.output && part.state && part.state === 'output-available') {
+                    //         return (
+                    //             <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
+                    //                 <ConnectOrg
+                    //                     id={id}
+                    //                     onSupabaseProjectSelect={onSupabaseProjectSelect}
+                    //                     showLoader={false}
+                    //                     disableConnectOrg={disableConnectOrg}
+                    //                 />
+                    //             </div>
+                    //         )
+                    //     }
+                    //     if (isLoading) {
+                    //         return (
+                    //             <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
+                    //                 <ConnectOrg
+                    //                     id={id}
+                    //                     onSupabaseProjectSelect={onSupabaseProjectSelect}
+                    //                     showLoader={true}
+                    //                     disableConnectOrg={disableConnectOrg}
+                    //                 />
+                    //             </div>
+                    //         )
+                    //     }
+                    // }
 
                     if (part.type === "tool-supabaseSQLQuery") {
                         if (part.output && part.state && part.state === 'output-available') {

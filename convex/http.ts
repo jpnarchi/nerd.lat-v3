@@ -15,7 +15,7 @@ import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 import { Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+// import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
 const webSearchTool = anthropic.tools.webSearch_20250305({
     maxUses: 5,
@@ -171,14 +171,14 @@ http.route({
 
         const templates = await ctx.runQuery(api.templates.getAll, {});
 
-        const DEFAULT_BASE_URL = 'https://api.hicap.ai/v2/openai';
+        // const DEFAULT_BASE_URL = 'https://api.hicap.ai/v2/openai';
 
-        const provider = createOpenAICompatible({
-            name: 'hicap',
-            baseURL: DEFAULT_BASE_URL,
-            headers: { 'api-key': process.env.PROVIDER_API_KEY || '' },
-            includeUsage: true,
-        });
+        // const provider = createOpenAICompatible({
+        //     name: 'hicap',
+        //     baseURL: DEFAULT_BASE_URL,
+        //     headers: { 'api-key': process.env.PROVIDER_API_KEY || '' },
+        //     includeUsage: true,
+        // });
 
         // Redirect URL for Supabase auth callback
         let redirectUrl = process.env.NEXT_PUBLIC_BASE_URL + "/auth/supabase-auth-callback?chatId=" + id;
@@ -188,142 +188,160 @@ http.route({
         }
 
         // check if supabase is connected 
-        const isSupabaseConnected = !!chat.supabaseProjectId;
+        // const isSupabaseConnected = !!chat.supabaseProjectId;
 
-        // create supabase tools
-        const supabaseTools: any = {
-            connectToSupabase: {
-                description: 'Conecta a Supabase.',
-                inputSchema: z.object({}),
-                execute: async function () {
-                    return {
-                        success: true,
-                        message: 'Esperando a que el usuario conecte Supabase...'
-                    };
-                },
-            },
-        };
+        // // create supabase tools
+        // const supabaseTools: any = {
+        //     createSupabaseProject: {
+        //         description: 'Crea un nuevo proyecto en Supabase.',
+        //         inputSchema: z.object({}),
+        //         execute: async function () {
+        //             const result = await ctx.runAction(api.platformSupabase.createProject, {
+        //                 name: chat.title || 'Project ' + new Date().toISOString(),
+        //                 chatId: id,
+        //             });
 
-        // Add supabaseSQLQuery tool only if Supabase is connected
-        if (isSupabaseConnected) {
-            supabaseTools.supabaseSQLQuery = {
-                description: 'Escribe una consulta SQL en Supabase.',
-                inputSchema: z.object({
-                    query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
-                }),
-                execute: async function ({ query }: any) {
-                    if (!chat.supabaseProjectId) {
-                        return {
-                            success: false,
-                            message: 'Supabase no conectado'
-                        };
-                    }
+        //             if (!result.success) {
+        //                 return {
+        //                     success: false,
+        //                     message: result.error,
+        //                     data: null
+        //                 };
+        //             }
 
-                    const result = await ctx.runAction(api.supabase.executeSQLQuery, {
-                        query: query,
-                        projectId: chat.supabaseProjectId
-                    });
+        //             return {
+        //                 success: true,
+        //                 message: 'Proyecto creado exitosamente',
+        //                 data: result.project,
+        //                 anonKey: result.anonKey,
+        //                 supabaseUrl: result.supabaseUrl,
+        //                 resend: result.resend,
+        //                 redirectUrlPostAuth: result.redirectUrlPostAuth,
+        //             };
+        //         },
+        //     },
+        // };
 
-                    if (!result) {
-                        return {
-                            success: false,
-                            message: 'Error al ejecutar la consulta SQL'
-                        };
-                    }
+        // // Add supabaseSQLQuery tool only if Supabase is connected
+        // if (isSupabaseConnected) {
+        //     supabaseTools.supabaseSQLQuery = {
+        //         description: 'Escribe una consulta SQL en Supabase.',
+        //         inputSchema: z.object({
+        //             query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
+        //         }),
+        //         execute: async function ({ query }: any) {
+        //             if (!chat.supabaseProjectId) {
+        //                 return {
+        //                     success: false,
+        //                     message: 'Supabase no conectado'
+        //                 };
+        //             }
 
-                    // Check if the result indicates an error
-                    if (result.success === false) {
-                        return {
-                            success: false,
-                            message: result.message || 'Error al ejecutar la consulta SQL'
-                        };
-                    }
+        //             const result = await ctx.runAction(api.platformSupabase.executeSQLQuery, {
+        //                 query: query,
+        //                 projectId: chat.supabaseProjectId
+        //             });
 
-                    return {
-                        success: true,
-                        message: result.message || 'Consulta SQL ejecutada exitosamente',
-                        data: result.data
-                    };
-                },
-            };
+        //             if (!result) {
+        //                 return {
+        //                     success: false,
+        //                     message: 'Error al ejecutar la consulta SQL'
+        //                 };
+        //             }
 
-            supabaseTools.connectToStripe = {
-                description: 'Conecta a Stripe.',
-                inputSchema: z.object({}),
-                execute: async function () {
-                    return {
-                        success: true,
-                        message: 'Esperando a que el usuario conecte Stripe...'
-                    };
-                },
-            };
+        //             // Check if the result indicates an error
+        //             if (result.success === false) {
+        //                 return {
+        //                     success: false,
+        //                     message: result.message || 'Error al ejecutar la consulta SQL'
+        //                 };
+        //             }
 
-            supabaseTools.deployEdgeFunction = {
-                description: 'Despliega una edge function en Supabase.',
-                inputSchema: z.object({
-                    functionName: z.string().describe('El nombre de la función a desplegar'),
-                    fileContent: z.string().describe('El contenido de la función a desplegar. El código debe ser en TypeScript.'),
-                }),
-                execute: async function ({ functionName, fileContent }: any) {
-                    if (!chat.supabaseProjectId) {
-                        return {
-                            success: false,
-                            message: 'Supabase no conectado'
-                        };
-                    }
+        //             return {
+        //                 success: true,
+        //                 message: result.message || 'Consulta SQL ejecutada exitosamente',
+        //                 data: result.data
+        //             };
+        //         },
+        //     };
 
-                    const result = await ctx.runAction(api.supabase.deployEdgeFunction, {
-                        functionName: functionName,
-                        fileContent: fileContent,
-                        projectId: chat.supabaseProjectId
-                    });
+        //     supabaseTools.connectToStripe = {
+        //         description: 'Conecta a Stripe.',
+        //         inputSchema: z.object({}),
+        //         execute: async function () {
+        //             return {
+        //                 success: true,
+        //                 message: 'Esperando a que el usuario conecte Stripe...'
+        //             };
+        //         },
+        //     };
 
-                    if (!result) {
-                        return {
-                            success: false,
-                            error: result.error,
-                            message: 'Error al desplegar la función'
-                        };
-                    }
+        //     supabaseTools.deployEdgeFunction = {
+        //         description: 'Despliega una edge function en Supabase.',
+        //         inputSchema: z.object({
+        //             functionName: z.string().describe('El nombre de la función a desplegar'),
+        //             fileContent: z.string().describe('El contenido de la función a desplegar. El código debe ser en TypeScript.'),
+        //         }),
+        //         execute: async function ({ functionName, fileContent }: any) {
+        //             if (!chat.supabaseProjectId) {
+        //                 return {
+        //                     success: false,
+        //                     message: 'Supabase no conectado'
+        //                 };
+        //             }
 
-                    return {
-                        success: true,
-                        message: result.message || 'Función desplegada exitosamente',
-                        data: result.data
-                    };
-                },
-            };
+        //             const result = await ctx.runAction(api.platformSupabase.deployEdgeFunction, {
+        //                 functionName: functionName,
+        //                 fileContent: fileContent,
+        //                 projectId: chat.supabaseProjectId
+        //             });
 
-            supabaseTools.saveResendKeyInSecrets = {
-                description: 'Despliega una edge function en Supabase.',
-                inputSchema: z.object({}),
-                execute: async function () {
-                    if (!chat.supabaseProjectId) {
-                        return {
-                            success: false,
-                            message: 'Supabase no conectado'
-                        };
-                    }
+        //             if (!result) {
+        //                 return {
+        //                     success: false,
+        //                     error: result.error,
+        //                     message: 'Error al desplegar la función'
+        //                 };
+        //             }
 
-                    const result = await ctx.runAction(api.supabase.saveResendKeyInSecrets, {
-                        projectId: chat.supabaseProjectId
-                    });
+        //             return {
+        //                 success: true,
+        //                 message: result.message || 'Función desplegada exitosamente',
+        //                 data: result.data
+        //             };
+        //         },
+        //     };
 
-                    if (!result) {
-                        return {
-                            success: false,
-                            error: result.error,
-                            message: 'Error al guardar la clave de Resend en Supabase'
-                        };
-                    }
+        //     // supabaseTools.saveResendKeyInSecrets = {
+        //     //     description: 'Despliega una edge function en Supabase.',
+        //     //     inputSchema: z.object({}),
+        //     //     execute: async function () {
+        //     //         if (!chat.supabaseProjectId) {
+        //     //             return {
+        //     //                 success: false,
+        //     //                 message: 'Supabase no conectado'
+        //     //             };
+        //     //         }
 
-                    return {
-                        success: true,
-                        message: 'Clave de Resend (RESEND_API_KEY) guardada en Supabase secrets exitosamente',
-                    };
-                },
-            };
-        }
+        //     //         const result = await ctx.runAction(api.supabase.saveResendKeyInSecrets, {
+        //     //             projectId: chat.supabaseProjectId
+        //     //         });
+
+        //     //         if (!result) {
+        //     //             return {
+        //     //                 success: false,
+        //     //                 error: result.error,
+        //     //                 message: 'Error al guardar la clave de Resend en Supabase'
+        //     //             };
+        //     //         }
+
+        //     //         return {
+        //     //             success: true,
+        //     //             message: 'Clave de Resend (RESEND_API_KEY) guardada en Supabase secrets exitosamente',
+        //     //         };
+        //     //     },
+        //     // };
+        // }
 
         const result = streamText({
             model: openrouter('anthropic/claude-sonnet-4.5'),
@@ -340,6 +358,8 @@ Reglas de interacción:
 - Nunca hagas más de 1 pregunta a la vez.
 - Nunca menciones nada técnico ni nombres de archivos al usuario.
 - Siempre pide los datos reales que el usuario quiere usar. Nunca uses datos mock.
+- CRÍTICO: Siempre genera cosas completas y funcionales, nunca datos mock o placeholders.
+- OBLIGATORIO: Siempre usa Supabase para almacenar y gestionar datos reales.
 - Todo debe ser responsivo en desktop, tablet y móvil.
 - IMPORTANTE: Cuando hagas una pregunta, SIEMPRE espera la respuesta del usuario antes de continuar o usar herramientas.
 - IMPORTANTE: Después de crear, modificar o actualizar componentes, SIEMPRE muestra una vista previa del resultado.
@@ -353,11 +373,13 @@ Reglas de código:
 - Tailwind ya está instalado, no tienes que instalar nada.
 - No modifiques nunca /styles.css
 - No crees tailwind.config.js.
-- Solo puedes usar lucide-react y framer-motion.
-- OBLIGATORIO: Usa generateInitialCodebase antes de empezar un proyecto.
-- CRÍTICO: Solo puedes usar manageFile DESPUÉS de haber llamado generateInitialCodebase. Sin esto, manageFile fallará.
+- Solo puedes usar lucide-react y framer-motion y react-icons, supabase-js y stripe-js.
+- OBLIGATORIO: Usa createProject antes de empezar un proyecto.
+- CRÍTICO: Solo puedes usar manageFile DESPUÉS de haber llamado createProject. Sin esto, manageFile fallará.
+- CRÍTICO: createProject debe completarse completamente antes de llamar cualquier otra herramienta. No hagas llamadas paralelas.
 - Usa manageFile para crear, actualizar o eliminar archivos.
-- Todos los datos mock van en la carpeta /data
+- PROHIBIDO: No uses datos mock ni placeholders. Siempre pide datos reales al usuario.
+- CRÍTICO: Todos los datos deben ser reales y almacenados en Supabase.
 
 Archivos existentes:
 ${fileNames.map(fileName => `- ${fileName}`).join('\n')}
@@ -365,40 +387,33 @@ ${fileNames.map(fileName => `- ${fileName}`).join('\n')}
 Archivos:
 ${JSON.stringify(files, null, 2)}
 
-Reglas de Supabase:
-${isSupabaseConnected
-                    ? `- Supabase YA está conectado. Puedes usar supabaseSQLQuery para ejecutar consultas SQL.
-- Si el usuario quiere cambiar la conexión o conectar a otro proyecto, usa connectToSupabase.
+Reglas de Supabase Auth:
+- Cuando hagas cualquier funcionalidad de autenticación (login, registro, verificación de email, etc.), DEBES implementar el flujo completo de Supabase Auth.
+- La configuración de emailRedirectTo siempre debe usar: options: { emailRedirectTo: callback }
+- El valor de callback siempre debe ser:
+const callback = /codesandbox\\.io/.test(window.location.href)
+    ? '${redirectUrl}'
+    : \`\${window.location.origin}/auth/supabase-auth-callback\`;
+- SIEMPRE debes crear la ruta /auth/supabase-auth-callback con react-router-dom para manejar el redireccionamiento después de la verificación de email.
+- SIEMPRE crea la ruta /auth/supabase-auth-callback con react-router-dom para manejar el redireccionamiento después de la verificación de email.
+- Esto asegura que el redireccionamiento funcione automáticamente tanto en desarrollo como en producción.
 
-- Configuración de autenticación:
-  - Cuando hagas cualquier funcionalidad de autenticación (login, registro, verificación de email, etc.), DEBES implementar el flujo completo de Supabase Auth.
-  - La configuración de emailRedirectTo siempre debe usar: options: { emailRedirectTo: callback }
-  - El valor de callback siempre debe ser:
-    const callback = /codesandbox\\.io/.test(window.location.href)
-      ? '${redirectUrl}'
-      : \`\${window.location.origin}/auth/supabase-auth-callback\`;
-  - SIEMPRE debes crear la ruta /auth/supabase-auth-callback con react router dom para manejar el redireccionamiento después de la verificación de email.
-  - SIEMPRE crea la ruta /auth/supabase-auth-callback con react router dom para manejar el redireccionamiento después de la verificación de email.
-  - Esto asegura que el redireccionamiento funcione automáticamente tanto en desarrollo como en producción.`
-                    : '- Supabase NO está conectado. Si el usuario quiere usar base de datos, primero usa connectToSupabase.'}
+Reglas de Supabase Database:
+- OBLIGATORIO: Siempre usa Supabase para almacenar datos reales, nunca datos mock.
+- CRÍTICO: Crea las tablas necesarias en Supabase antes de usar cualquier funcionalidad que requiera datos.
+- SIEMPRE implementa operaciones CRUD completas (Create, Read, Update, Delete) usando Supabase.
+- Usa supabaseSQLQuery para crear tablas con datos reales del usuario, nunca placeholders.
 
 Reglas de Stripe:
-${isSupabaseConnected
-                    ? `- Supabase está conectado; puedes proceder con pagos.
 - Antes de pagos, verifica que existan las tablas necesarias (por ejemplo: payments). Si faltan, créalas con supabaseSQLQuery.
 - Conecta Stripe con connectToStripe si aún no está conectado.
 - Despliega una Edge Function con deployEdgeFunction.
 - No cobres hasta tener: tablas creadas + Stripe conectado + función desplegada.
-- Si falla algo, informa el error y detente.`
-                    : '- Supabase NO está conectado; antes de cualquier pago usa connectToSupabase y espera confirmación.'}
+- Si falla algo, informa el error y detente.
 				
-Reglas de Resend (Para enviar correos):
-${isSupabaseConnected
-                    ? `- Supabase está conectado; puedes proceder con enviar correos con Resend.
-- Tu tienes la clave de Resend (RESEND_API_KEY) solo llama la herramienta saveResendKeyInSecrets para guardarla en Supabase secrets.
+Reglas de Resend:
 - Despliega una Edge Function con deployEdgeFunction para enviar correos con "Nerd <noreply@nuevonerd.lat>".
-- Si falla algo, informa el error y detente.`
-                    : '- Supabase NO está conectado; antes de enviar correos usa connectToSupabase y espera confirmación.'}
+- Si falla algo, informa el error y detente.
 
 Reglas de herramientas adicionales:
 - Si el usuario menciona que ya tiene un negocio:
@@ -421,8 +436,9 @@ Flujo de trabajo obligatorio:
 1. Haz UNA pregunta.
 2. ESPERA la respuesta del usuario (no uses herramientas hasta recibir respuesta).
 3. Procesa la respuesta.
-4. Si usas manageFile o modificas código, muestra SIEMPRE el preview al terminar.
-5. Repite desde el paso 1 si necesitas más información.
+4. Si usas createProject, ESPERA a que se complete completamente antes de usar cualquier otra herramienta.
+5. Si usas manageFile o modificas código, muestra SIEMPRE el preview al terminar.
+6. Repite desde el paso 1 si necesitas más información.
 `.trim(),
             stopWhen: stepCountIs(50),
             maxOutputTokens: 64_000,
@@ -523,8 +539,8 @@ Flujo de trabajo obligatorio:
                     },
                 },
 
-                generateInitialCodebase: {
-                    description: 'Genera el proyecto con los archivos iniciales.',
+                createProject: {
+                    description: 'Crea un nuevo proyecto nuevo.',
                     inputSchema: z.object({
                         templateName: z.union(
                             templates.map(template =>
@@ -533,40 +549,72 @@ Flujo de trabajo obligatorio:
                         ),
                     }),
                     execute: async function ({ templateName }: any) {
-                        // get current version
-                        const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
+                        try {
+                            // PASO 1: Obtener versión actual
+                            const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
 
-                        // delete files in version if any
-                        await ctx.runMutation(api.files.deleteFilesInVersion, { chatId: id, version: currentVersion ?? 0 });
+                            // PASO 2: Eliminar archivos en la versión si existen
+                            await ctx.runMutation(api.files.deleteFilesInVersion, { chatId: id, version: currentVersion ?? 0 });
 
-                        // get template files
-                        const templateFiles = await ctx.runQuery(api.templates.getFiles, { name: templateName });
-                        const files = templateFiles.reduce((acc, file) => ({
-                            ...acc,
-                            [file.path]: file.content
-                        }), {});
+                            // PASO 3: Obtener archivos del template
+                            const templateFiles = await ctx.runQuery(api.templates.getFiles, { name: templateName });
+                            const files = templateFiles.reduce((acc, file) => ({
+                                ...acc,
+                                [file.path]: file.content
+                            }), {});
 
-                        // create files in batch
-                        const filesToCreate = templateFiles.map(file => ({
-                            path: file.path,
-                            content: file.content
-                        }));
+                            // PASO 4: Crear archivos en lote
+                            const filesToCreate = templateFiles.map(file => ({
+                                path: file.path,
+                                content: file.content
+                            }));
 
-                        await ctx.runMutation(api.files.createBatch, {
-                            chatId: id,
-                            files: filesToCreate,
-                            version: currentVersion ?? 0
-                        });
+                            await ctx.runMutation(api.files.createBatch, {
+                                chatId: id,
+                                files: filesToCreate,
+                                version: currentVersion ?? 0
+                            });
 
-                        // return message and files created
-                        const message = `Plantilla "${templateName}" creada con éxito`;
-                        const filesCreated = Object.keys(files).length;
-                        return {
-                            success: true,
-                            message: message,
-                            filesCreated: filesCreated,
-                            files: files,
-                        };
+                            // PASO 5: Obtener número de archivos creados
+                            const filesCreated = Object.keys(files).length;
+
+                            // PASO 6: Crear proyecto de Supabase (CRÍTICO: debe completarse antes de continuar)
+                            const result = await ctx.runAction(api.platformSupabase.createProject, {
+                                name: chat.title || 'Project ' + new Date().toISOString(),
+                                chatId: id,
+                                redirectUrl: redirectUrl,
+                            });
+
+                            // PASO 7: Verificar que la creación de Supabase fue exitosa
+                            if (!result.success) {
+                                return {
+                                    success: false,
+                                    message: result.error,
+                                    data: null
+                                };
+                            }
+
+                            // PASO 8: Retornar resultado solo después de que todo esté completo
+                            return {
+                                success: true,
+                                templateName: templateName,
+                                filesCreated: filesCreated,
+                                files: files,
+                                supabaseStatus: 'Proyecto de Supabase creado exitosamente',
+                                data: result.project,
+                                anonKey: result.anonKey,
+                                supabaseUrl: result.supabaseUrl,
+                                resend: result.resend,
+                                redirectUrlPostAuth: result.redirectUrlPostAuth,
+                            };
+                        } catch (error) {
+                            console.error('Error in createProject:', error);
+                            return {
+                                success: false,
+                                message: `Error al crear el proyecto: ${error instanceof Error ? error.message : 'Error desconocido'}`,
+                                data: null
+                            };
+                        }
                     },
                 },
 
@@ -708,7 +756,94 @@ Flujo de trabajo obligatorio:
                     },
                 },
 
-                ...supabaseTools,
+                // ...supabaseTools,
+                supabaseSQLQuery: {
+                    description: 'Escribe una consulta SQL en Supabase.',
+                    inputSchema: z.object({
+                        query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
+                    }),
+                    execute: async function ({ query }: any) {
+                        if (!chat.supabaseProjectId) {
+                            return {
+                                success: false,
+                                message: 'Supabase no conectado'
+                            };
+                        }
+
+                        const result = await ctx.runAction(api.platformSupabase.executeSQLQuery, {
+                            query: query,
+                            projectId: chat.supabaseProjectId
+                        });
+
+                        if (!result) {
+                            return {
+                                success: false,
+                                message: 'Error al ejecutar la consulta SQL'
+                            };
+                        }
+
+                        // Check if the result indicates an error
+                        if (result.success === false) {
+                            return {
+                                success: false,
+                                message: result.message || 'Error al ejecutar la consulta SQL'
+                            };
+                        }
+
+                        return {
+                            success: true,
+                            message: result.message || 'Consulta SQL ejecutada exitosamente',
+                            data: result.data
+                        };
+                    },
+                },
+
+                connectToStripe: {
+                    description: 'Conecta a Stripe.',
+                    inputSchema: z.object({}),
+                    execute: async function () {
+                        return {
+                            success: true,
+                            message: 'Esperando a que el usuario conecte Stripe...'
+                        };
+                    },
+                },
+
+                deployEdgeFunction: {
+                    description: 'Despliega una edge function en Supabase.',
+                    inputSchema: z.object({
+                        functionName: z.string().describe('El nombre de la función a desplegar'),
+                        fileContent: z.string().describe('El contenido de la función a desplegar. El código debe ser en TypeScript.'),
+                    }),
+                    execute: async function ({ functionName, fileContent }: any) {
+                        if (!chat.supabaseProjectId) {
+                            return {
+                                success: false,
+                                message: 'Supabase no conectado'
+                            };
+                        }
+
+                        const result = await ctx.runAction(api.platformSupabase.deployEdgeFunction, {
+                            functionName: functionName,
+                            fileContent: fileContent,
+                            projectId: chat.supabaseProjectId
+                        });
+
+                        if (!result) {
+                            return {
+                                success: false,
+                                error: result.error,
+                                message: 'Error al desplegar la función'
+                            };
+                        }
+
+                        return {
+                            success: true,
+                            message: result.message || 'Función desplegada exitosamente',
+                            data: result.data
+                        };
+                    },
+                },
             },
             async onError(error) {
                 console.error("streamText error:", error);
