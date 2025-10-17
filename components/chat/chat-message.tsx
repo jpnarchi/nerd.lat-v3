@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { parseAttachmentsFromText } from "@/lib/utils";
 import Image from "next/image";
 import { UserIcon } from "@/components/global/icons";
-import { Database, File, FileCode2, SquareDashedMousePointer, SquareFunction } from "lucide-react";
+import { Database, File, FilePlus, SquareDashedMousePointer, SquareFunction } from "lucide-react";
 import { Markdown } from "@/components/global/markdown";
 import { Attachments } from "./attachments";
 import { LoadingToolMessage } from "./tools/loading-tool-message";
@@ -109,7 +109,7 @@ export function ChatMessage({
                             return (
                                 <div key={index}>
                                     <ResultToolMessage
-                                        icon={<FileCode2 className="size-4" />}
+                                        icon={<FilePlus className="size-4" />}
                                         message={"Proyecto creado exitosamente"}
                                         success={success}
                                         error={error}
@@ -121,7 +121,7 @@ export function ChatMessage({
                             return (
                                 <div key={index}>
                                     <AnimatedToolMessage
-                                        icon={<FileCode2 className="size-4" />}
+                                        icon={<FilePlus className="size-4" />}
                                         message={"Creando proyecto..."}
                                         isLoading={true}
                                         animatedMessages={[

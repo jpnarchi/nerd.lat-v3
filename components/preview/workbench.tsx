@@ -1,6 +1,6 @@
 import { SandpackProvider, SandpackLayout, SandpackCodeEditor } from "@codesandbox/sandpack-react";
 import { Button } from "../ui/button";
-import { ArrowLeftIcon, CodeXml, Eye } from "lucide-react";
+import { ArrowLeftIcon, CodeXml, Download, Eye } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Id } from "@/convex/_generated/dataModel";
@@ -10,12 +10,15 @@ import { SandpackPreviewClient } from "./sandpack-preview-client";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
 import { WorkbenchFileExplorer } from "./custom-file-explorer";
-import { elementInspectorJs, indexJs, toasterIndexJs } from "@/lib/element-inspector-files";
+import { elementInspectorJs, indexJs } from "@/lib/element-inspector-files";
 import { DeployButton } from "./deploy-button";
 import { dependencies } from "@/lib/dependencies";
 import { DeviceSelector } from "../global/device-selector";
 import { DeviceType } from "@/lib/interfaces";
 import { getDeviceDimensions } from "@/lib/device-dimensions";
+import JSZip from "jszip";
+import { toast } from "sonner";
+import { convertToViteFormat } from "@/lib/vite-files";
 
 export function Workbench({ id, version }: { id: Id<"chats">, version: number }) {
     const isAdmin = useQuery(api.users.isAdmin);
@@ -24,6 +27,7 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
     const files = useQuery(api.files.getAll, { chatId: id, version });
     const [isDesktop, setIsDesktop] = useState(false);
     const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
+    const [isDownloading, setIsDownloading] = useState(false);
     const router = useRouter();
 
     useEffect(() => {
@@ -37,6 +41,45 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
         return () => window.removeEventListener('resize', checkScreenSize);
     }, []);
 
+    const handleDownload = async () => {
+        if (!files) return;
+
+        try {
+            setIsDownloading(true);
+
+            // Convert files to Vite format
+            const viteFormattedFiles = convertToViteFormat(files);
+
+            // Create a new JSZip instance
+            const zip = new JSZip();
+
+            // Add each file to the zip
+            viteFormattedFiles.forEach(({ file, data }) => {
+                zip.file(file, data);
+            });
+
+            // Generate the zip file
+            const content = await zip.generateAsync({ type: "blob" });
+
+            // Create a download link and trigger it
+            const url = window.URL.createObjectURL(content);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `project-v${version}.zip`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            toast.success("¡Descarga completada!");
+        } catch (error) {
+            console.error("Error downloading files:", error);
+            toast.error("Error al descargar los archivos");
+        } finally {
+            setIsDownloading(false);
+        }
+    };
+
     if (!files) {
         return (
             <div className="h-screen flex items-center justify-center">
@@ -48,11 +91,7 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
     }
 
     if (!files["/index.js"] || !files["/components/ElementInspector.js"]) {
-        if (files['/lib/utils.js']) {
-            files["/index.js"] = toasterIndexJs;
-        } else {
-            files["/index.js"] = indexJs;
-        }
+        files["/index.js"] = indexJs;
         files['/components/ElementInspector.js'] = elementInspectorJs
     }
 
@@ -74,6 +113,19 @@ export function Workbench({ id, version }: { id: Id<"chats">, version: number })
 
                 <div className="flex gap-2">
                     {isAdmin && <CreateTemplateDialog files={files} />}
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="cursor-pointer"
+                        onClick={handleDownload}
+                        disabled={isDownloading}
+                    >
+                        {isDownloading ? (
+                            <Loader />
+                        ) : (
+                            <Download className="size-4" />
+                        )}
+                    </Button>
                     {isDesktop && (
                         <DeviceSelector
                             deviceType={deviceType}
