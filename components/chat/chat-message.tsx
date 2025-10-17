@@ -6,6 +6,7 @@ import { Database, File, FileCode2, Folders, Mail, SquareDashedMousePointer, Squ
 import { Markdown } from "@/components/global/markdown";
 import { Attachments } from "./attachments";
 import { ToolMessage } from "./tools/tool-message";
+import { AnimatedToolMessage } from "./tools/animated-tool-message";
 
 import { Loader } from "@/components/ai-elements/loader";
 import { GoogleIcon } from "@/components/global/icons";
@@ -61,8 +62,8 @@ export function ChatMessage({
                         const displayText = originalText.includes("Anon Key:")
                             ? originalText.slice(0, originalText.indexOf("Anon Key:"))
                             : originalText.includes("STRIPE_PUBLISHABLE_KEY:")
-                            ? originalText.slice(0, originalText.indexOf("STRIPE_PUBLISHABLE_KEY:"))
-                            : originalText;
+                                ? originalText.slice(0, originalText.indexOf("STRIPE_PUBLISHABLE_KEY:"))
+                                : originalText;
                         // const displayText = originalText;
 
                         return (
@@ -283,10 +284,32 @@ export function ChatMessage({
                         if (isLoading) {
                             return (
                                 <div key={index}>
-                                    <ToolMessage
+                                    <AnimatedToolMessage
                                         icon={<FileCode2 className="size-4" />}
                                         message={"Creando proyecto..."}
                                         isLoading={true}
+                                        animatedMessages={[
+                                            "Creando proyecto...",
+                                            "Configurando base de datos...",
+                                            "Inicializando proyecto...",
+                                            "Configurando conexión...",
+                                            "Verificando estado del proyecto...",
+                                            "Finalizando configuración...",
+                                            "Instalando dependencias...",
+                                            "Configurando variables de entorno...",
+                                            "Creando estructura de archivos...",
+                                            "Configurando autenticación...",
+                                            "Inicializando servicios...",
+                                            "Configurando middleware...",
+                                            "Estableciendo conexiones...",
+                                            "Validando configuración...",
+                                            "Optimizando rendimiento...",
+                                            "Preparando despliegue...",
+                                            "Ejecutando pruebas...",
+                                            "Generando documentación...",
+                                            "Configurando monitoreo...",
+                                            "Completando setup..."
+                                        ]}
                                     />
                                 </div>
                             )
@@ -353,8 +376,8 @@ export function ChatMessage({
                             const message = response.message as string;
                             return (
                                 <div key={index} className="flex flex-row gap-3 pt-2 pb-4 pl-8">
-                                    <ConnectStripe 
-                                        id={id} 
+                                    <ConnectStripe
+                                        id={id}
                                         onStripeConnected={onStripeConnected}
                                         disableConnectStripe={disableConnectStripe}
                                     />
@@ -364,8 +387,8 @@ export function ChatMessage({
                         if (isLoading) {
                             return (
                                 <div key={index} className="flex flex-row gap-3 pt-2 pb-4 pl-8">
-                                    <ConnectStripe 
-                                        id={id} 
+                                    <ConnectStripe
+                                        id={id}
                                         onStripeConnected={onStripeConnected}
                                         disableConnectStripe={disableConnectStripe}
                                     />

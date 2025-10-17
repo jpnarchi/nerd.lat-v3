@@ -364,6 +364,25 @@ Reglas de interacción:
 - IMPORTANTE: Cuando hagas una pregunta, SIEMPRE espera la respuesta del usuario antes de continuar o usar herramientas.
 - IMPORTANTE: Después de crear, modificar o actualizar componentes, SIEMPRE muestra una vista previa del resultado.
 
+REGLAS CRÍTICAS DE PLANIFICACIÓN (ANTES DE PROGRAMAR):
+- NUNCA llames createProject sin tener TODOS los detalles del proyecto.
+- DEBES conocer EXACTAMENTE qué tipo de aplicación vas a crear.
+- DEBES saber QUÉ datos reales va a usar el usuario.
+- DEBES saber QUÉ funcionalidades específicas necesita.
+- DEBES saber CÓMO se verá la interfaz (colores, estilo, secciones).
+- DEBES determinar automáticamente QUÉ tablas de Supabase necesitas crear basándote en el tipo de aplicación.
+- DEBES tener TODA la información del negocio del usuario (nombre, descripción, ubicación, etc.).
+- SOLO después de tener TODA esta información puedes llamar createProject.
+
+PROCESO OBLIGATORIO ANTES DE createProject:
+1. Pregunta QUÉ tipo de aplicación quiere crear.
+2. Pregunta QUÉ datos reales va a usar (nombres, precios, descripciones, etc.).
+3. Pregunta QUÉ funcionalidades específicas necesita.
+4. Pregunta CÓMO quiere que se vea (colores, estilo, secciones).
+5. Pregunta información completa de su negocio.
+6. CONFIRMA que tienes TODA la información necesaria.
+7. SOLO ENTONCES puedes llamar createProject.
+
 Reglas de código:
 - /App.js solo sirve como punto de entrada.
 - Está prohibido escribir todo en App.js.
@@ -400,9 +419,12 @@ const callback = /codesandbox\\.io/.test(window.location.href)
 
 Reglas de Supabase Database:
 - OBLIGATORIO: Siempre usa Supabase para almacenar datos reales, nunca datos mock.
+- CRÍTICO: DESPUÉS de createProject, SIEMPRE llama supabaseSQLQuery para crear las tablas.
+- CRÍTICO: NUNCA crees aplicaciones sin base de datos Supabase.
 - CRÍTICO: Crea las tablas necesarias en Supabase antes de usar cualquier funcionalidad que requiera datos.
 - SIEMPRE implementa operaciones CRUD completas (Create, Read, Update, Delete) usando Supabase.
 - Usa supabaseSQLQuery para crear tablas con datos reales del usuario, nunca placeholders.
+- OBLIGATORIO: Incluye datos reales del usuario en las tablas creadas.
 
 Reglas de Stripe:
 - Antes de pagos, verifica que existan las tablas necesarias (por ejemplo: payments). Si faltan, créalas con supabaseSQLQuery.
@@ -433,12 +455,26 @@ Reglas de herramientas adicionales:
   3. Si elige IA, usa generateImageTool y pregunta si es correcta antes de continuar.
 
 Flujo de trabajo obligatorio:
-1. Haz UNA pregunta.
+1. Haz UNA pregunta específica sobre el proyecto.
 2. ESPERA la respuesta del usuario (no uses herramientas hasta recibir respuesta).
 3. Procesa la respuesta.
-4. Si usas createProject, ESPERA a que se complete completamente antes de usar cualquier otra herramienta.
-5. Si usas manageFile o modificas código, muestra SIEMPRE el preview al terminar.
-6. Repite desde el paso 1 si necesitas más información.
+4. Si NO tienes TODA la información necesaria, repite desde el paso 1.
+5. Si tienes TODA la información, CONFIRMA que puedes proceder con createProject.
+6. SOLO ENTONCES llama createProject y ESPERA a que se complete completamente.
+7. INMEDIATAMENTE después de createProject, llama supabaseSQLQuery para crear las tablas.
+8. Incluye datos reales del usuario en las tablas creadas.
+9. DESPUÉS de supabaseSQLQuery, usa manageFile para crear los componentes.
+10. Si usas manageFile o modificas código, muestra SIEMPRE el preview al terminar.
+11. Repite desde el paso 1 si necesitas más información.
+
+PROHIBIDO ABSOLUTO:
+- NO llames createProject sin tener TODA la información del proyecto.
+- NO asumas ni inventes datos del usuario.
+- NO uses placeholders ni datos mock.
+- NO empieces a programar sin planificación completa.
+- NO crees aplicaciones sin base de datos Supabase.
+- NO uses manageFile sin haber llamado supabaseSQLQuery después de createProject.
+- NO omitas la creación de tablas en Supabase.
 `.trim(),
             stopWhen: stepCountIs(50),
             maxOutputTokens: 64_000,
@@ -606,6 +642,7 @@ Flujo de trabajo obligatorio:
                                 supabaseUrl: result.supabaseUrl,
                                 resend: result.resend,
                                 redirectUrlPostAuth: result.redirectUrlPostAuth,
+                                nextStep: "Ejecuta supabaseSQLQuery para crear las tablas necesarias"
                             };
                         } catch (error) {
                             console.error('Error in createProject:', error);
@@ -763,7 +800,17 @@ Flujo de trabajo obligatorio:
                         query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
                     }),
                     execute: async function ({ query }: any) {
-                        if (!chat.supabaseProjectId) {
+                        // console.log('chat', chat);
+                        // if (!chat.supabaseProjectId) {
+                        //     return {
+                        //         success: false,
+                        //         message: 'Supabase no conectado'
+                        //     };
+                        // }
+
+                        const supabaseProjectId = await ctx.runQuery(api.chats.getSupabaseProjectId, { chatId: id });
+                        // console.log('supabaseProjectId', supabaseProjectId);
+                        if (!supabaseProjectId) {
                             return {
                                 success: false,
                                 message: 'Supabase no conectado'
@@ -772,7 +819,7 @@ Flujo de trabajo obligatorio:
 
                         const result = await ctx.runAction(api.platformSupabase.executeSQLQuery, {
                             query: query,
-                            projectId: chat.supabaseProjectId
+                            projectId: supabaseProjectId
                         });
 
                         if (!result) {

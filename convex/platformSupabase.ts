@@ -100,6 +100,21 @@ export const createProject = action({
 
         const project = await result.json();
 
+        // Wait for project to be ready before proceeding
+        // console.log('Waiting for project to be ready...');
+        const { success: projectReady, error: projectError } = await waitForProjectReady(ctx, project.id);
+
+        if (!projectReady) {
+            console.error('Project not ready:', projectError);
+            return {
+                success: false,
+                error: projectError,
+                project: null,
+            };
+        }
+
+        // console.log('Project is ready, proceeding with setup...');
+
         await ctx.runMutation(api.chats.updateSupabaseProjectIdForChat, {
             chatId: args.chatId,
             supabaseProjectId: project.id,
@@ -181,6 +196,62 @@ export const getSupabaseAnonKey = action({
         return { anonKey };
     },
 });
+
+async function checkProjectStatus(ctx: ActionCtx, projectId: string): Promise<{ status: string; isReady: boolean }> {
+    const response = await fetchWithAuth(ctx, `https://api.supabase.com/v1/projects/${projectId}`, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Failed to get project status:', errorText);
+        return { status: 'unknown', isReady: false };
+    }
+
+    const project = await response.json();
+    const status = project.status?.toLowerCase() || 'unknown';
+
+    // Project is ready only when status is "active_healthy"
+    const isReady = status === 'active_healthy';
+
+    return { status, isReady };
+}
+
+async function waitForProjectReady(ctx: ActionCtx, projectId: string): Promise<{ success: boolean; error?: string }> {
+    const maxWaitTime = 9 * 60 * 1000; // 9 minutes in milliseconds
+    const retryInterval = 10 * 1000; // 10 seconds in milliseconds
+    const startTime = Date.now();
+
+    while (Date.now() - startTime < maxWaitTime) {
+        const { status, isReady } = await checkProjectStatus(ctx, projectId);
+
+        // console.log(`Project status: ${status}, isReady: ${isReady}`);
+
+        if (isReady) {
+            return { success: true };
+        }
+
+        // Check if we still have time for another retry
+        const elapsedTime = Date.now() - startTime;
+        if (elapsedTime + retryInterval < maxWaitTime) {
+            // console.log(`Project not ready (status: ${status}), waiting 10 seconds before retry...`);
+            await new Promise(resolve => setTimeout(resolve, retryInterval));
+        } else {
+            return {
+                success: false,
+                error: `Project did not become ready within 9 minutes. Last status: ${status}`
+            };
+        }
+    }
+
+    return {
+        success: false,
+        error: 'Timeout: Project did not become ready within 9 minutes'
+    };
+}
 
 export const executeSQLQuery = action({
     args: {
