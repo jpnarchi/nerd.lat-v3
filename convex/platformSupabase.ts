@@ -30,6 +30,38 @@ async function fetchWithAuth(
     return response;
 }
 
+export const deleteProject = action({
+    args: {
+        projectId: v.string(),
+    },
+    handler: async (ctx, args): Promise<any> => {
+        const user = await ctx.runQuery(api.users.getUserInfo, {});
+
+        if (!user) {
+            throw new Error("User not found");
+        }
+
+        if (!args.projectId) {
+            throw new Error("Project ID is required");
+        }
+
+        const response = await fetchWithAuth(ctx, `https://api.supabase.com/v1/projects/${args.projectId}`, {
+            method: 'DELETE',
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Supabase API error:', errorText);
+            return {
+                success: false,
+                error: errorText,
+            };
+        }
+
+        return { success: true };
+    },
+});
+
 export const createProject = action({
     args: {
         name: v.string(),
