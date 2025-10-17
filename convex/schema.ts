@@ -38,6 +38,7 @@ export default defineSchema({
         supabaseProjectId: v.optional(v.string()),
         vercelProjectId: v.optional(v.string()),
         deploymentUrl: v.optional(v.string()),
+        supabaseProjectDeletionDate: v.optional(v.number()),
     })
         .index('by_user_id', ['userId'])
         .index('by_title', ['title'])

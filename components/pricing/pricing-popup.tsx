@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
+import { freePricingFeatures, premiumPricingFeatures, proPricingFeatures } from "@/lib/pricing-features";
 
 export function PricingPopup({
     isOpen,
@@ -94,12 +95,7 @@ export function PricingPopup({
                                 name: "Gratis",
                                 price: "$0 MXN / mes",
                                 description: "Para testear",
-                                features: [
-                                    '1 proyecto',
-                                    '4 versiones de tu proyecto',
-                                    'Plantillas limitadas',
-                                    'Comunidad de usuarios'
-                                ],
+                                features: freePricingFeatures,
                                 buttonText: user?.plan === "free" ? "Plan actual" : "Empezar",
                                 buttonVariant: "outline",
                                 onButtonClick: () => { },
@@ -112,17 +108,7 @@ export function PricingPopup({
                                 name: "Pro",
                                 price: "$1,000 MXN / mes",
                                 description: "Para negocios",
-                                features: [
-                                    'Todo lo del plan gratis',
-                                    'Llamada semanal con negocios',
-                                    'Seminario con expertos',
-                                    'Participa en votación semanal',
-                                    'Proyectos ilimitados',
-                                    '50 versiones de tu proyecto',
-                                    'Plantillas ilimitadas',
-                                    'Soporte prioritario',
-                                    '2 Hostings'
-                                ],
+                                features: proPricingFeatures,
                                 isPopular: true,
                                 buttonText: user?.plan === "pro" ? "Plan actual" : "Empezar",
                                 onButtonClick: () => handleUpgrade('pro'),
@@ -135,13 +121,7 @@ export function PricingPopup({
                                 name: "Premium",
                                 price: "$4,000 MXN / mes",
                                 description: "Para agencias",
-                                features: [
-                                    'Todo lo del plan pro',
-                                    'Llamada semanal con agencias',
-                                    'Proyectos ilimitados',
-                                    'Versiones ilimitadas de tu proyecto',
-                                    'Hostings ilimitados'
-                                ],
+                                features: premiumPricingFeatures,
                                 buttonText: user?.plan === "premium" ? "Plan actual" : "Empezar",
                                 buttonVariant: "outline",
                                 onButtonClick: () => handleUpgrade('premium'),

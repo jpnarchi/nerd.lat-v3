@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, mutation, QueryCtx, MutationCtx, internalMutation } from "./_generated/server";
+import { query, mutation, QueryCtx, MutationCtx, internalMutation, internalQuery } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 
 // Helper function to get today's date in YYYY-MM-DD format
@@ -201,6 +201,18 @@ export const isAdmin = query({
             return user.role === "admin";
         } catch (error) {
             return false;
+        }
+    },
+})
+
+export const getUserPlan = query({
+    args: {},
+    handler: async (ctx) => {
+        try {
+            const user = await getCurrentUser(ctx);
+            return user.plan
+        } catch (error) {
+            return "free";
         }
     },
 })
@@ -466,7 +478,7 @@ export const updateSupabaseTokens = mutation({
 // Version limit constants (server-side)
 const VERSION_LIMITS = {
     free: 5,
-    pro: 51,
+    pro: 101,
     premium: 8000, // High limit for premium users
     admin: 8000, // Very high limit for admins
 } as const;
@@ -539,5 +551,12 @@ export const getVersionLimitInfo = query({
                 role: "user",
             };
         }
+    },
+});
+
+export const getById = internalQuery({
+    args: { userId: v.id("users") },
+    handler: async (ctx, args) => {
+        return await ctx.db.get(args.userId);
     },
 });

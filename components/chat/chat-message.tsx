@@ -2,21 +2,21 @@ import { motion } from "framer-motion";
 import { parseAttachmentsFromText } from "@/lib/utils";
 import Image from "next/image";
 import { UserIcon } from "@/components/global/icons";
-import { Database, File, FileCode2, Folders, Mail, SquareDashedMousePointer, SquareFunction } from "lucide-react";
+import { Database, File, FileCode2, SquareDashedMousePointer, SquareFunction } from "lucide-react";
 import { Markdown } from "@/components/global/markdown";
 import { Attachments } from "./attachments";
-import { ToolMessage } from "./tools/tool-message";
+import { LoadingToolMessage } from "./tools/loading-tool-message";
 import { AnimatedToolMessage } from "./tools/animated-tool-message";
-
 import { Loader } from "@/components/ai-elements/loader";
 import { GoogleIcon } from "@/components/global/icons";
 import { ClipIcon, ErrorIcon } from "@/components/global/icons";
 import { PreviewButton } from "./tools/preview-button";
 import { Skeleton } from "../ui/skeleton";
 import { Id } from "@/convex/_generated/dataModel";
-import { ConnectOrg } from "../database/supabase/connect-org";
 import { ConnectStripe } from "../payments/connect-stripe";
-
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { ResultToolMessage } from "./tools/result-tool-message";
 
 export function ChatMessage({
     id,
@@ -43,6 +43,9 @@ export function ChatMessage({
     onStripeConnected: (publishableKey: string) => void;
     disableConnectStripe: boolean;
 }) {
+    const supabaseProjectDeletionDate = useQuery(api.chats.getSupabaseProjectDeletionDate, { chatId: id });
+    const userPlan = useQuery(api.users.getUserPlan, {});
+    const isAdmin = useQuery(api.users.isAdmin, {});
     return (
         <motion.div
             key={messageId}
@@ -98,185 +101,18 @@ export function ChatMessage({
                         )
                     }
 
-                    if (part.type === "tool-manageFile") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const message = response.message as string;
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<File className="size-4" />}
-                                        message={message || "Actualizado"}
-                                        isLoading={false}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<File className="size-4" />}
-                                        message={"Cargando..."}
-                                        isLoading={true}
-                                    />
-                                </div>
-                            )
-                        }
-                    }
-
-                    if (part.type === "tool-saveResendKeyInSecrets") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const message = response.message as string;
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<Mail className="size-4" />}
-                                        message={"Mails configurados"}
-                                        isLoading={false}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<Mail className="size-4" />}
-                                        message={"Configurando mails..."}
-                                        isLoading={true}
-                                    />
-                                </div>
-                            )
-                        }
-                    }
-
-                    if (part.type === "tool-generateInitialCodebase") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const message = response.message as string;
-                            const filesCreated = response.filesCreated as number;
-                            const files = response.files as string[];
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<Folders className="size-4" />}
-                                        message={message}
-                                        isLoading={false}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<Folders className="size-4" />}
-                                        message={"Obteniendo plantilla..."}
-                                        isLoading={true}
-                                    />
-                                </div>
-                            )
-                        }
-                    }
-
-                    if (part.type === "tool-showPreview") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const version = response.version as number;
-                            const creationTime = response.creationTime as string;
-                            return (
-                                <div key={index} className="flex flex-row gap-3 pt-2 pb-4 pl-8">
-                                    <PreviewButton
-                                        id={id}
-                                        version={version || 1}
-                                        creationTime={creationTime}
-                                        currentVersion={currentVersion}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index} className="flex flex-row gap-4 items-center pt-2">
-                                    {role === 'assistant' && (
-                                        <Image src="/lentes.svg" alt="logo" width={24} height={24} />
-                                    )}
-                                    <div className="flex flex-row gap-2 items-center">
-                                        <Loader />
-                                        <div className="text-zinc-500 italic">
-                                            Cargando vista previa...
-                                        </div>
-                                    </div>
-                                </div>
-                            )
-                        }
-                    }
-
-                    if (part.type === "tool-webSearch") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const message = response.message as string;
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<GoogleIcon />}
-                                        message={"Buscado en internet"}
-                                        isLoading={false}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<GoogleIcon />}
-                                        message={"Buscado en internet..."}
-                                        isLoading={true}
-                                    />
-                                </div>
-                            )
-                        }
-                    }
-
-                    if (part.type === "tool-readAttachment") {
-                        if (part.output && part.state && part.state === 'output-available') {
-                            const response = part.output as any;
-                            const message = response.message as string;
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<ClipIcon />}
-                                        message={"Archivo leído"}
-                                        isLoading={false}
-                                    />
-                                </div>
-                            )
-                        }
-                        if (isLoading) {
-                            return (
-                                <div key={index}>
-                                    <ToolMessage
-                                        icon={<ClipIcon />}
-                                        message={"Leyendo archivo..."}
-                                        isLoading={true}
-                                    />
-                                </div>
-                            )
-                        }
-                    }
-
                     if (part.type === "tool-createProject") {
                         if (part.output && part.state && part.state === 'output-available') {
                             const response = part.output as any;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
                             return (
                                 <div key={index}>
-                                    <ToolMessage
+                                    <ResultToolMessage
                                         icon={<FileCode2 className="size-4" />}
                                         message={"Proyecto creado exitosamente"}
-                                        isLoading={false}
+                                        success={success}
+                                        error={error}
                                     />
                                 </div>
                             )
@@ -316,43 +152,19 @@ export function ChatMessage({
                         }
                     }
 
-                    // if (part.type === "tool-connectToSupabase") {
-                    //     if (part.output && part.state && part.state === 'output-available') {
-                    //         return (
-                    //             <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
-                    //                 <ConnectOrg
-                    //                     id={id}
-                    //                     onSupabaseProjectSelect={onSupabaseProjectSelect}
-                    //                     showLoader={false}
-                    //                     disableConnectOrg={disableConnectOrg}
-                    //                 />
-                    //             </div>
-                    //         )
-                    //     }
-                    //     if (isLoading) {
-                    //         return (
-                    //             <div key={index} className="flex flex-row gap-3 pl-8 pb-4">
-                    //                 <ConnectOrg
-                    //                     id={id}
-                    //                     onSupabaseProjectSelect={onSupabaseProjectSelect}
-                    //                     showLoader={true}
-                    //                     disableConnectOrg={disableConnectOrg}
-                    //                 />
-                    //             </div>
-                    //         )
-                    //     }
-                    // }
-
-                    if (part.type === "tool-supabaseSQLQuery") {
+                    if (part.type === "tool-manageFile") {
                         if (part.output && part.state && part.state === 'output-available') {
                             const response = part.output as any;
                             const message = response.message as string;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
                             return (
                                 <div key={index}>
-                                    <ToolMessage
-                                        icon={<Database className="size-4" />}
-                                        message={"Base de datos actualizada"}
-                                        isLoading={false}
+                                    <ResultToolMessage
+                                        icon={<File className="size-4" />}
+                                        message={message || "Actualizado"}
+                                        success={success}
+                                        error={error}
                                     />
                                 </div>
                             )
@@ -360,10 +172,131 @@ export function ChatMessage({
                         if (isLoading) {
                             return (
                                 <div key={index}>
-                                    <ToolMessage
+                                    <LoadingToolMessage
+                                        icon={<File className="size-4" />}
+                                        message={"Cargando..."}
+                                    />
+                                </div>
+                            )
+                        }
+                    }
+
+                    if (part.type === "tool-showPreview") {
+                        if (part.output && part.state && part.state === 'output-available') {
+                            const response = part.output as any;
+                            const version = response.version as number;
+                            const creationTime = response.creationTime as string;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
+                            return (
+                                <div key={index} className="flex flex-row gap-3 pt-2 pb-4 pl-8">
+                                    <PreviewButton
+                                        id={id}
+                                        version={version || 1}
+                                        creationTime={creationTime}
+                                        currentVersion={currentVersion}
+                                        supabaseProjectDeletionDate={supabaseProjectDeletionDate}
+                                        showDialog={userPlan === "free" && !isAdmin}
+                                    />
+                                </div>
+                            )
+                        }
+                        if (isLoading) {
+                            return (
+                                <div key={index} className="flex flex-row gap-4 items-center pt-2">
+                                    {role === 'assistant' && (
+                                        <Image src="/lentes.svg" alt="logo" width={24} height={24} />
+                                    )}
+                                    <div className="flex flex-row gap-2 items-center">
+                                        <Loader />
+                                        <div className="text-zinc-500 italic">
+                                            Cargando vista previa...
+                                        </div>
+                                    </div>
+                                </div>
+                            )
+                        }
+                    }
+
+                    if (part.type === "tool-webSearch") {
+                        if (part.output && part.state && part.state === 'output-available') {
+                            const response = part.output as any;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
+                            return (
+                                <div key={index}>
+                                    <ResultToolMessage
+                                        icon={<GoogleIcon />}
+                                        message={"Buscado en internet"}
+                                        success={success}
+                                        error={error}
+                                    />
+                                </div>
+                            )
+                        }
+                        if (isLoading) {
+                            return (
+                                <div key={index}>
+                                    <LoadingToolMessage
+                                        icon={<GoogleIcon />}
+                                        message={"Buscado en internet..."}
+                                    />
+                                </div>
+                            )
+                        }
+                    }
+
+                    if (part.type === "tool-readAttachment") {
+                        if (part.output && part.state && part.state === 'output-available') {
+                            const response = part.output as any;
+                            const message = response.message as string;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
+                            return (
+                                <div key={index}>
+                                    <ResultToolMessage
+                                        icon={<ClipIcon />}
+                                        message={"Archivo leído"}
+                                        success={success}
+                                        error={error}
+                                    />
+                                </div>
+                            )
+                        }
+                        if (isLoading) {
+                            return (
+                                <div key={index}>
+                                    <LoadingToolMessage
+                                        icon={<ClipIcon />}
+                                        message={"Leyendo archivo..."}
+                                    />
+                                </div>
+                            )
+                        }
+                    }
+
+                    if (part.type === "tool-supabaseSQLQuery") {
+                        if (part.output && part.state && part.state === 'output-available') {
+                            const response = part.output as any;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
+                            return (
+                                <div key={index}>
+                                    <ResultToolMessage
+                                        icon={<Database className="size-4" />}
+                                        message={"Base de datos actualizada"}
+                                        success={success}
+                                        error={error}
+                                    />
+                                </div>
+                            )
+                        }
+                        if (isLoading) {
+                            return (
+                                <div key={index}>
+                                    <LoadingToolMessage
                                         icon={<Database className="size-4" />}
                                         message={"Actualizando base de datos..."}
-                                        isLoading={true}
                                     />
                                 </div>
                             )
@@ -401,12 +334,15 @@ export function ChatMessage({
                         if (part.output && part.state && part.state === 'output-available') {
                             const response = part.output as any;
                             const message = response.message as string;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
                             return (
                                 <div key={index}>
-                                    <ToolMessage
+                                    <ResultToolMessage
                                         icon={<SquareFunction className="size-4" />}
                                         message={"Edge function desplegada"}
-                                        isLoading={false}
+                                        success={success}
+                                        error={error}
                                     />
                                 </div>
                             )
@@ -414,10 +350,9 @@ export function ChatMessage({
                         if (isLoading) {
                             return (
                                 <div key={index}>
-                                    <ToolMessage
+                                    <LoadingToolMessage
                                         icon={<SquareFunction className="size-4" />}
                                         message={"Desplegando edge function..."}
-                                        isLoading={true}
                                     />
                                 </div>
                             )
@@ -429,6 +364,8 @@ export function ChatMessage({
                             const response = part.output as any;
                             const message = response.message as string;
                             const imageUrl = response.imageUrl as string;
+                            const success = response.success as boolean;
+                            const error = response.error as string | null;
                             return (
                                 <div key={index} className="flex flex-row gap-4 items-start py-2">
                                     {role === 'assistant' && (

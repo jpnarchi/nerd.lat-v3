@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { api } from "./_generated/api";
-import { action, ActionCtx, internalAction } from "./_generated/server";
+import { api, internal } from "./_generated/api";
+import { action, ActionCtx, internalAction, internalMutation } from "./_generated/server";
 
 async function fetchWithAuth(
     ctx: ActionCtx,
@@ -62,6 +62,32 @@ export const deleteProject = action({
     },
 });
 
+export const deleteProjectInternal = internalAction({
+    args: {
+        projectId: v.string(),
+    },
+    handler: async (ctx, args): Promise<any> => {
+        if (!args.projectId) {
+            throw new Error("Project ID is required");
+        }
+
+        const response = await fetchWithAuth(ctx, `https://api.supabase.com/v1/projects/${args.projectId}`, {
+            method: 'DELETE',
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Supabase API error:', errorText);
+            return {
+                success: false,
+                error: errorText,
+            };
+        }
+
+        return { success: true };
+    },
+});
+
 export const createProject = action({
     args: {
         name: v.string(),
@@ -70,6 +96,10 @@ export const createProject = action({
     },
     handler: async (ctx, args): Promise<any> => {
         const user = await ctx.runQuery(api.users.getUserInfo, {});
+
+        if (!user) {
+            throw new Error("User not found");
+        }
 
         const dbPass = args.name + '-' + new Date().toISOString();
         const organizationId = process.env.SUPABASE_ORGANIZATION_SLUG;
@@ -81,7 +111,7 @@ export const createProject = action({
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                name: args.name,
+                name: dbPass,
                 db_pass: dbPass,
                 organization_id: organizationId,
                 region: region,
@@ -147,6 +177,14 @@ export const createProject = action({
                 success: false,
                 error: 'Error al guardar la URL de redirección en Supabase',
             }
+        }
+
+        if (user.plan === "free" && user.role !== "admin") {
+            await ctx.runMutation(api.chats.updateSupabaseProjectDeletionDate, {
+                chatId: args.chatId,
+                // supabaseProjectDeletionDate: Date.now() + 1000 * 60 * 5, // 5 minutes
+                supabaseProjectDeletionDate: Date.now() + 1000 * 60 * 60 * 24 * 3, // 3 days
+            });
         }
 
         return {
@@ -446,5 +484,52 @@ export const saveResendKeyInSecrets = action({
         }
 
         return { success: true };
+    },
+});
+
+export const cleanupExpiredProjects = internalAction({
+    args: {},
+    handler: async (ctx): Promise<void> => {
+        console.log('Cleaning up expired projects...');
+        const chatsToDelete = await ctx.runMutation(internal.platformSupabase.getExpiredChats, {});
+
+        for (const chat of chatsToDelete) {
+            const user = await ctx.runQuery(internal.users.getById, { userId: chat.userId });
+
+            if (!user) {
+                continue;
+            }
+
+            if (user.plan === "free" && user.role !== "admin") {
+                await ctx.runAction(internal.platformSupabase.deleteProjectInternal, {
+                    projectId: chat.supabaseProjectId!,
+                });
+
+                await ctx.runMutation(internal.chats.deleteChatInternal, {
+                    chatId: chat._id,
+                });
+            } else {
+                await ctx.runMutation(internal.chats.updateSupabaseProjectDeletionDateInternal, {
+                    chatId: chat._id,
+                    supabaseProjectDeletionDate: undefined,
+                });
+            }
+        }
+
+        console.log('Expired projects cleaned up');
+    },
+});
+
+export const getExpiredChats = internalMutation({
+    args: {},
+    handler: async (ctx) => {
+        const now = Date.now();
+        const allChats = await ctx.db.query("chats").collect();
+
+        return allChats.filter(chat =>
+            chat.supabaseProjectDeletionDate &&
+            chat.supabaseProjectDeletionDate <= now &&
+            chat.supabaseProjectId
+        );
     },
 });

@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Plus, Search, MoreHorizontal, Trash2, Edit2, Copy, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useMutation } from "convex/react"
+import { useAction, useMutation } from "convex/react"
 import { TransferChatDialog } from "@/components/chat/transfer-chat-dialog"
 
 import {
@@ -34,6 +34,7 @@ interface Chat {
   _id: string
   title?: string
   _creationTime: number
+  supabaseProjectId?: string
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -47,9 +48,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [editingChatId, setEditingChatId] = React.useState<string | null>(null)
   const [editTitle, setEditTitle] = React.useState("")
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false)
-  const [chatToDelete, setChatToDelete] = React.useState<{ id: string; title: string } | null>(null)
+  const [chatToDelete, setChatToDelete] = React.useState<{ id: string; title: string; supabaseProjectId?: string } | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [isDuplicating, setIsDuplicating] = React.useState(false)
+  const deleteProject = useAction(api.platformSupabase.deleteProject)
 
   // Filter chats based on search query
   const filteredChats = React.useMemo(() => {
@@ -71,8 +73,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     }
   }
 
-  const handleDeleteClick = (chatId: string, chatTitle: string) => {
-    setChatToDelete({ id: chatId, title: chatTitle })
+  const handleDeleteClick = (chatId: string, chatTitle: string, supabaseProjectId?: string) => {
+    setChatToDelete({ id: chatId, title: chatTitle, supabaseProjectId })
     setIsDeleteDialogOpen(true)
   }
 
@@ -81,7 +83,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     setIsDeleting(true)
     try {
+      // Delete the chat first
       await deleteChat({ chatId: chatToDelete.id as Id<"chats"> })
+
+      // Delete the Supabase project if it exists
+      if (chatToDelete.supabaseProjectId) {
+        try {
+          await deleteProject({ projectId: chatToDelete.supabaseProjectId })
+        } catch (projectError) {
+          console.error('Failed to delete Supabase project:', projectError)
+          // Continue with the flow even if project deletion fails
+        }
+      }
+
       setIsDeleteDialogOpen(false)
       setChatToDelete(null)
       handleNewChat()
@@ -243,7 +257,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                             />
                           </div>
                           <DropdownMenuItem
-                            onClick={() => handleDeleteClick(item._id, item.title || "Untitled Chat")}
+                            onClick={() => handleDeleteClick(item._id, item.title || "Untitled Chat", item.supabaseProjectId)}
                             className="gap-2 cursor-pointer text-red-500 hover:text-red-500"
                           >
                             <Trash2 className="h-4 w-4 text-red-500" />

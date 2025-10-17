@@ -187,162 +187,6 @@ http.route({
             redirectUrl = chat.deploymentUrl + "/auth/supabase-auth-callback?chatId=" + id;
         }
 
-        // check if supabase is connected 
-        // const isSupabaseConnected = !!chat.supabaseProjectId;
-
-        // // create supabase tools
-        // const supabaseTools: any = {
-        //     createSupabaseProject: {
-        //         description: 'Crea un nuevo proyecto en Supabase.',
-        //         inputSchema: z.object({}),
-        //         execute: async function () {
-        //             const result = await ctx.runAction(api.platformSupabase.createProject, {
-        //                 name: chat.title || 'Project ' + new Date().toISOString(),
-        //                 chatId: id,
-        //             });
-
-        //             if (!result.success) {
-        //                 return {
-        //                     success: false,
-        //                     message: result.error,
-        //                     data: null
-        //                 };
-        //             }
-
-        //             return {
-        //                 success: true,
-        //                 message: 'Proyecto creado exitosamente',
-        //                 data: result.project,
-        //                 anonKey: result.anonKey,
-        //                 supabaseUrl: result.supabaseUrl,
-        //                 resend: result.resend,
-        //                 redirectUrlPostAuth: result.redirectUrlPostAuth,
-        //             };
-        //         },
-        //     },
-        // };
-
-        // // Add supabaseSQLQuery tool only if Supabase is connected
-        // if (isSupabaseConnected) {
-        //     supabaseTools.supabaseSQLQuery = {
-        //         description: 'Escribe una consulta SQL en Supabase.',
-        //         inputSchema: z.object({
-        //             query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
-        //         }),
-        //         execute: async function ({ query }: any) {
-        //             if (!chat.supabaseProjectId) {
-        //                 return {
-        //                     success: false,
-        //                     message: 'Supabase no conectado'
-        //                 };
-        //             }
-
-        //             const result = await ctx.runAction(api.platformSupabase.executeSQLQuery, {
-        //                 query: query,
-        //                 projectId: chat.supabaseProjectId
-        //             });
-
-        //             if (!result) {
-        //                 return {
-        //                     success: false,
-        //                     message: 'Error al ejecutar la consulta SQL'
-        //                 };
-        //             }
-
-        //             // Check if the result indicates an error
-        //             if (result.success === false) {
-        //                 return {
-        //                     success: false,
-        //                     message: result.message || 'Error al ejecutar la consulta SQL'
-        //                 };
-        //             }
-
-        //             return {
-        //                 success: true,
-        //                 message: result.message || 'Consulta SQL ejecutada exitosamente',
-        //                 data: result.data
-        //             };
-        //         },
-        //     };
-
-        //     supabaseTools.connectToStripe = {
-        //         description: 'Conecta a Stripe.',
-        //         inputSchema: z.object({}),
-        //         execute: async function () {
-        //             return {
-        //                 success: true,
-        //                 message: 'Esperando a que el usuario conecte Stripe...'
-        //             };
-        //         },
-        //     };
-
-        //     supabaseTools.deployEdgeFunction = {
-        //         description: 'Despliega una edge function en Supabase.',
-        //         inputSchema: z.object({
-        //             functionName: z.string().describe('El nombre de la función a desplegar'),
-        //             fileContent: z.string().describe('El contenido de la función a desplegar. El código debe ser en TypeScript.'),
-        //         }),
-        //         execute: async function ({ functionName, fileContent }: any) {
-        //             if (!chat.supabaseProjectId) {
-        //                 return {
-        //                     success: false,
-        //                     message: 'Supabase no conectado'
-        //                 };
-        //             }
-
-        //             const result = await ctx.runAction(api.platformSupabase.deployEdgeFunction, {
-        //                 functionName: functionName,
-        //                 fileContent: fileContent,
-        //                 projectId: chat.supabaseProjectId
-        //             });
-
-        //             if (!result) {
-        //                 return {
-        //                     success: false,
-        //                     error: result.error,
-        //                     message: 'Error al desplegar la función'
-        //                 };
-        //             }
-
-        //             return {
-        //                 success: true,
-        //                 message: result.message || 'Función desplegada exitosamente',
-        //                 data: result.data
-        //             };
-        //         },
-        //     };
-
-        //     // supabaseTools.saveResendKeyInSecrets = {
-        //     //     description: 'Despliega una edge function en Supabase.',
-        //     //     inputSchema: z.object({}),
-        //     //     execute: async function () {
-        //     //         if (!chat.supabaseProjectId) {
-        //     //             return {
-        //     //                 success: false,
-        //     //                 message: 'Supabase no conectado'
-        //     //             };
-        //     //         }
-
-        //     //         const result = await ctx.runAction(api.supabase.saveResendKeyInSecrets, {
-        //     //             projectId: chat.supabaseProjectId
-        //     //         });
-
-        //     //         if (!result) {
-        //     //             return {
-        //     //                 success: false,
-        //     //                 error: result.error,
-        //     //                 message: 'Error al guardar la clave de Resend en Supabase'
-        //     //             };
-        //     //         }
-
-        //     //         return {
-        //     //             success: true,
-        //     //             message: 'Clave de Resend (RESEND_API_KEY) guardada en Supabase secrets exitosamente',
-        //     //         };
-        //     //     },
-        //     // };
-        // }
-
         const result = streamText({
             model: openrouter('anthropic/claude-sonnet-4.5'),
             // model: provider('claude-sonnet-4'),
@@ -425,6 +269,7 @@ Reglas de Supabase Database:
 - SIEMPRE implementa operaciones CRUD completas (Create, Read, Update, Delete) usando Supabase.
 - Usa supabaseSQLQuery para crear tablas con datos reales del usuario, nunca placeholders.
 - OBLIGATORIO: Incluye datos reales del usuario en las tablas creadas.
+- Crea el archivo supabase.js en la carpeta /lib
 
 Reglas de Stripe:
 - Antes de pagos, verifica que existan las tablas necesarias (por ejemplo: payments). Si faltan, créalas con supabaseSQLQuery.
@@ -454,6 +299,11 @@ Reglas de herramientas adicionales:
   2. Si elige subir su foto, espera a que la suba y usa generateImageTool.
   3. Si elige IA, usa generateImageTool y pregunta si es correcta antes de continuar.
 
+MANEJO DE ERRORES:
+- Si CUALQUIER herramienta falla (success: false), DETÉN inmediatamente.
+- Informa el error específico al usuario y espera instrucciones.
+- NO uses más herramientas después de un error.
+
 Flujo de trabajo obligatorio:
 1. Haz UNA pregunta específica sobre el proyecto.
 2. ESPERA la respuesta del usuario (no uses herramientas hasta recibir respuesta).
@@ -475,6 +325,7 @@ PROHIBIDO ABSOLUTO:
 - NO crees aplicaciones sin base de datos Supabase.
 - NO uses manageFile sin haber llamado supabaseSQLQuery después de createProject.
 - NO omitas la creación de tablas en Supabase.
+- NO continúes usando herramientas después de un error.
 `.trim(),
             stopWhen: stepCountIs(50),
             maxOutputTokens: 64_000,
@@ -625,8 +476,7 @@ PROHIBIDO ABSOLUTO:
                             if (!result.success) {
                                 return {
                                     success: false,
-                                    message: result.error,
-                                    data: null
+                                    error: result.error
                                 };
                             }
 
@@ -691,7 +541,7 @@ PROHIBIDO ABSOLUTO:
                             console.error('Error searching in internet:', error);
                             return {
                                 success: false,
-                                message: `Error al buscar en internet: ${query}`
+                                error: `Error al buscar en internet: ${query}`
                             };
                         }
                     },
@@ -747,7 +597,7 @@ PROHIBIDO ABSOLUTO:
                             console.error('Error reading attachment:', error);
                             return {
                                 success: false,
-                                message: `Error al leer el archivo adjunto: ${error instanceof Error ? error.message : 'Error desconocido'}`
+                                error: `Error al leer el archivo adjunto: ${error instanceof Error ? error.message : 'Error desconocido'}`
                             };
                         }
                     },
@@ -787,7 +637,7 @@ PROHIBIDO ABSOLUTO:
                             console.error('Error generating image:', error);
                             return {
                                 success: false,
-                                message: `Error al generar la imagen: ${error instanceof Error ? error.message : 'Error desconocido'}`
+                                error: `Error al generar la imagen: ${error instanceof Error ? error.message : 'Error desconocido'}`
                             };
                         }
                     },
@@ -800,20 +650,11 @@ PROHIBIDO ABSOLUTO:
                         query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
                     }),
                     execute: async function ({ query }: any) {
-                        // console.log('chat', chat);
-                        // if (!chat.supabaseProjectId) {
-                        //     return {
-                        //         success: false,
-                        //         message: 'Supabase no conectado'
-                        //     };
-                        // }
-
                         const supabaseProjectId = await ctx.runQuery(api.chats.getSupabaseProjectId, { chatId: id });
-                        // console.log('supabaseProjectId', supabaseProjectId);
                         if (!supabaseProjectId) {
                             return {
                                 success: false,
-                                message: 'Supabase no conectado'
+                                error: 'Supabase no conectado'
                             };
                         }
 
@@ -822,18 +663,10 @@ PROHIBIDO ABSOLUTO:
                             projectId: supabaseProjectId
                         });
 
-                        if (!result) {
+                        if (!result.success) {
                             return {
                                 success: false,
-                                message: 'Error al ejecutar la consulta SQL'
-                            };
-                        }
-
-                        // Check if the result indicates an error
-                        if (result.success === false) {
-                            return {
-                                success: false,
-                                message: result.message || 'Error al ejecutar la consulta SQL'
+                                error: result.error || 'Error al ejecutar la consulta SQL'
                             };
                         }
 
@@ -866,7 +699,7 @@ PROHIBIDO ABSOLUTO:
                         if (!chat.supabaseProjectId) {
                             return {
                                 success: false,
-                                message: 'Supabase no conectado'
+                                error: 'Supabase no conectado'
                             };
                         }
 
@@ -876,11 +709,10 @@ PROHIBIDO ABSOLUTO:
                             projectId: chat.supabaseProjectId
                         });
 
-                        if (!result) {
+                        if (!result.success) {
                             return {
                                 success: false,
-                                error: result.error,
-                                message: 'Error al desplegar la función'
+                                error: result.error || 'Error al desplegar la función',
                             };
                         }
 

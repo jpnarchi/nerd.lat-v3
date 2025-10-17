@@ -1,13 +1,13 @@
 import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
+import { query, mutation, internalMutation } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { getCurrentUser, getVersionLimit } from "./users";
 
 // Chat limits for different plans
 const CHAT_LIMITS = {
     free: 1,
-    pro: 8000,
-    premium: 8000,
+    pro: 2,
+    premium: 10,
     admin: 8000,
 } as const;
 
@@ -545,6 +545,31 @@ export const getSupabaseProjectId = query({
     },
 });
 
+export const getSupabaseProjectDeletionDate = query({
+    args: {
+        chatId: v.id("chats"),
+    },
+    handler: async (ctx, args) => {
+        const user = await getCurrentUser(ctx);
+
+        if (!args.chatId) {
+            return null;
+        }
+
+        const chat = await ctx.db.get(args.chatId);
+
+        if (!chat) {
+            return null;
+        }
+
+        if (chat.userId !== user._id && user.role !== "admin") {
+            throw new Error("Access denied");
+        }
+
+        return chat.supabaseProjectDeletionDate;
+    },
+});
+
 export const updateVercelProjectId = mutation({
     args: {
         chatId: v.id("chats"),
@@ -796,5 +821,90 @@ export const getChatLimitInfo = query({
                 role: "user",
             };
         }
+    },
+});
+
+export const updateSupabaseProjectDeletionDate = mutation({
+    args: {
+        chatId: v.id("chats"),
+        supabaseProjectDeletionDate: v.optional(v.number()),
+    },
+    handler: async (ctx, args) => {
+        const user = await getCurrentUser(ctx);
+
+        if (!args.supabaseProjectDeletionDate) {
+            throw new Error("Supabase project deletion date is required");
+        }
+
+        const chat = await ctx.db.get(args.chatId);
+
+        if (!chat) {
+            throw new Error("Chat not found");
+        }
+
+        if (chat.userId !== user._id && user.role !== "admin") {
+            throw new Error("Access denied");
+        }
+
+        await ctx.db.patch(args.chatId, {
+            supabaseProjectDeletionDate: args.supabaseProjectDeletionDate,
+        });
+
+        return args.chatId;
+    },
+});
+
+export const updateSupabaseProjectDeletionDateInternal = internalMutation({
+    args: {
+        chatId: v.id("chats"),
+        supabaseProjectDeletionDate: v.optional(v.number()),
+    },
+    handler: async (ctx, args) => {
+        const chat = await ctx.db.get(args.chatId);
+
+        if (!chat) {
+            throw new Error("Chat not found");
+        }
+
+        await ctx.db.patch(args.chatId, {
+            supabaseProjectDeletionDate: args.supabaseProjectDeletionDate,
+        });
+
+        return args.chatId;
+    },
+});
+
+export const deleteChatInternal = internalMutation({
+    args: {
+        chatId: v.id("chats"),
+    },
+    handler: async (ctx, args) => {
+        const chat = await ctx.db.get(args.chatId);
+
+        if (!chat) {
+            throw new Error("Chat not found");
+        }
+
+        const messages = await ctx.db.query("messages").withIndex("by_chat_id", (q) => q.eq("chatId", args.chatId!)).collect();
+
+        for (const message of messages) {
+            await ctx.db.delete(message._id);
+        }
+
+        const suggestions = await ctx.db.query("suggestions").withIndex("by_chat_id", (q) => q.eq("chatId", args.chatId!)).collect();
+
+        for (const suggestion of suggestions) {
+            await ctx.db.delete(suggestion._id);
+        }
+
+        const files = await ctx.db.query("files").withIndex("by_chat_id", (q) => q.eq("chatId", args.chatId!)).collect();
+
+        for (const file of files) {
+            await ctx.db.delete(file._id);
+        }
+
+        await ctx.db.delete(args.chatId);
+
+        return { success: true };
     },
 });

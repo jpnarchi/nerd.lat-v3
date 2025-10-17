@@ -14,6 +14,7 @@ import type {
   FunctionReference,
 } from "convex/server";
 import type * as chats from "../chats.js";
+import type * as crons from "../crons.js";
 import type * as files from "../files.js";
 import type * as http from "../http.js";
 import type * as messages from "../messages.js";
@@ -35,6 +36,7 @@ import type * as vercel from "../vercel.js";
  */
 declare const fullApi: ApiFromModules<{
   chats: typeof chats;
+  crons: typeof crons;
   files: typeof files;
   http: typeof http;
   messages: typeof messages;
