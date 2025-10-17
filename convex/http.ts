@@ -797,7 +797,7 @@ PROHIBIDO ABSOLUTO:
 
                         if (!title) {
                             console.warn('Title not found for chat:', id);
-                        } else if (messagesTexts.length < 15 && !title.includes("(Copia)")) {
+                        } else if (messagesTexts.length < 3 && !title.includes("(Copia)")) {
                             const newTitle = await generateTitle(messagesTexts);
                             await ctx.runMutation(api.chats.updateTitle, {
                                 chatId: id,
