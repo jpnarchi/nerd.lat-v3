@@ -10,7 +10,7 @@ import { PricingPopup } from "../pricing/pricing-popup";
 
 export function DeployButton({ id, version }: { id: Id<"chats">, version: number }) {
     const deploy = useAction(api.vercel.deploy);
-    const saveRedirectUrl = useAction(api.supabase.saveRedirectUrl);
+    const saveRedirectUrl = useAction(api.platformSupabase.saveRedirectUrl);
     const getSupabaseProjectId = useQuery(api.chats.getSupabaseProjectId, { chatId: id });
     const currentDeploymentUrl = useQuery(api.chats.getDeploymentUrl, { chatId: id });
     const user = useQuery(api.users.getUserInfo);
