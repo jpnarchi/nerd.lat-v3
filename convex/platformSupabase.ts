@@ -206,10 +206,6 @@ export const getSupabaseAnonKey = action({
     handler: async (ctx, args): Promise<any> => {
         const user = await ctx.runQuery(api.users.getUserInfo, {});
 
-        if (!user?.supabaseAccessToken) {
-            throw new Error("Supabase access token is required");
-        }
-
         if (!args.projectId) {
             throw new Error("Project ID is required");
         }
