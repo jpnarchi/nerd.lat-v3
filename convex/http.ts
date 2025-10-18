@@ -236,7 +236,8 @@ Reglas de código:
 - Tailwind ya está instalado, no tienes que instalar nada.
 - No modifiques nunca /styles.css
 - No crees tailwind.config.js.
-- Solo puedes usar lucide-react y framer-motion y react-icons, supabase-js y stripe-js.
+- Solo puedes usar lucide-react y framer-motion, supabase-js y stripe-js. No uses react-icons.
+- Si un ícono no está en la lista de lucide-react, debes diseñar un SVG personalizado.
 - OBLIGATORIO: Usa createProject antes de empezar un proyecto.
 - CRÍTICO: Solo puedes usar manageFile DESPUÉS de haber llamado createProject. Sin esto, manageFile fallará.
 - CRÍTICO: createProject debe completarse completamente antes de llamar cualquier otra herramienta. No hagas llamadas paralelas.
