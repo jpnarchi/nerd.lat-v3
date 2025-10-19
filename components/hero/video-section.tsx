@@ -11,8 +11,8 @@ export function VideoSection() {
                     </p>
                 </div>
 
-                <div className="relative w-full h-full max-w-7xl mx-auto">
-                    <div className="aspect-video rounded-lg">
+                <div className="relative max-w-7xl mx-auto">
+                    <div className="aspect-video rounded-lg border-2 border-white overflow-hidden bg-[#040404]">
                         <video
                             src="/Demo.mp4"
                             autoPlay
