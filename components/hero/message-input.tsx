@@ -5,6 +5,8 @@ import { Textarea } from "../ui/textarea";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
 
 const MAX_FILES = 5;
 
@@ -25,7 +27,44 @@ export function MessageInput({
     setFiles: React.Dispatch<React.SetStateAction<File[]>>,
     fileInputRef: React.RefObject<HTMLInputElement | null>,
 }) {
+    const { getToken } = useAuth();
     const [isTranscribing, setIsTranscribing] = useState(false);
+    const [isEnhancing, setIsEnhancing] = useState(false);
+
+    const handleEnhancePrompt = async () => {
+        if (!input.trim() || isEnhancing || isLoading) return;
+
+        setIsEnhancing(true);
+        try {
+            const token = await getToken({ template: "convex" });
+            if (!token) {
+                throw new Error("No authentication token available");
+            }
+
+            const response = await fetch(`${process.env.NEXT_PUBLIC_CONVEX_SITE_URL}/api/enhance-prompt`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`,
+                },
+                body: JSON.stringify({ prompt: input }),
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to enhance prompt");
+            }
+
+            const data = await response.json();
+            setInput(data.enhancedPrompt);
+            toast.success("Prompt mejorado");
+        } catch (error) {
+            console.error("Error enhancing prompt:", error);
+            toast.error("Error al mejorar el prompt");
+        } finally {
+            setIsEnhancing(false);
+        }
+    };
+
     const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
@@ -130,9 +169,30 @@ export function MessageInput({
                             placeholder="Describe tu plataforma..."
                             className="w-full bg-transparent dark:bg-transparent border-0 resize-none focus-visible:outline-none focus-visible:ring-0 p-2 min-h-[28px] max-h-[120px] placeholder:text-muted-foreground rounded-md flex-1 overflow-y-auto"
                             rows={1}
-                            disabled={isLoading}
+                            disabled={isLoading || isEnhancing}
                         />
                         <div className="flex gap-2 justify-end items-center mt-2 flex-shrink-0">
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                        onClick={handleEnhancePrompt}
+                                        disabled={!input.trim() || input.length > 300 || isLoading || isTranscribing || isEnhancing}
+                                    >
+                                        {isEnhancing ? (
+                                            <LoaderIcon />
+                                        ) : (
+                                            <Sparkles className="h-4 w-4" />
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                    {input.length > 300 ? "Máximo 300 caracteres" : "Mejorar prompt"}
+                                </TooltipContent>
+                            </Tooltip>
 
                             <MicrophoneButton
                                 isDisabled={isLoading}
@@ -167,7 +227,7 @@ export function MessageInput({
                                     variant="ghost"
                                     className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
                                     onClick={handleFileClick}
-                                    disabled={isLoading || isTranscribing}
+                                    disabled={isLoading || isTranscribing || isEnhancing}
                                 >
                                     <ClipIcon />
                                 </Button>
@@ -186,8 +246,8 @@ export function MessageInput({
                                 <Button
                                     type="submit"
                                     size="icon"
-                                    className={`h-8 w-8 rounded-full cursor-pointer ${(input.trim() || files.length > 0) && !isLoading && !isTranscribing ? "bg-green-600 hover:bg-green-500 text-white" : ''}`}
-                                    disabled={(!input.trim() && files.length === 0) || isLoading || isTranscribing}
+                                    className={`h-8 w-8 rounded-full cursor-pointer ${(input.trim() || files.length > 0) && !isLoading && !isTranscribing && !isEnhancing ? "bg-green-600 hover:bg-green-500 text-white" : ''}`}
+                                    disabled={(!input.trim() && files.length === 0) || isLoading || isTranscribing || isEnhancing}
                                 >
                                     <ArrowUpIcon />
                                 </Button>

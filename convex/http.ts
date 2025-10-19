@@ -1162,4 +1162,101 @@ http.route({
     }),
 });
 
+http.route({
+    path: "/api/enhance-prompt",
+    method: "POST",
+    handler: httpAction(async (ctx, req) => {
+        const identity = await ctx.auth.getUserIdentity();
+
+        if (identity === null) {
+            return new Response(JSON.stringify({ error: "Unauthorized" }), {
+                status: 401,
+                headers: {
+                    "Content-Type": "application/json",
+                    "Access-Control-Allow-Origin": "*",
+                },
+            });
+        }
+
+        try {
+            const { prompt }: { prompt: string } = await req.json();
+
+            if (!prompt || prompt.trim().length === 0) {
+                return new Response(
+                    JSON.stringify({ error: "Prompt is required" }),
+                    {
+                        status: 400,
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Access-Control-Allow-Origin": "*",
+                        },
+                    }
+                );
+            }
+
+            const { text } = await generateText({
+                model: openrouter("google/gemini-2.5-flash"),
+                prompt: `
+Eres un experto en optimizar prompts para asistentes de IA especializados en desarrollo web.
+
+Prompt original del usuario: ${prompt}
+
+Mejora este prompt siguiendo estas directrices:
+- Conserva el idioma original del usuario
+- Elimina comillas dobles y simples del resultado
+- Añade especificaciones técnicas relevantes para desarrollo web
+- Mantén la intención original pero hazla más precisa y actionable
+- Limita la respuesta a máximo 4 oraciones concisas
+- Si el prompt ya es específico, haz mejoras sutiles para mayor claridad
+
+Devuelve únicamente el prompt optimizado sin explicaciones adicionales.
+`.trim(),
+                maxOutputTokens: 64_000,
+            });
+
+            return new Response(
+                JSON.stringify({ enhancedPrompt: text.trim() }),
+                {
+                    status: 200,
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Access-Control-Allow-Origin": "*",
+                    },
+                }
+            );
+        } catch (error) {
+            console.error("Error enhancing prompt:", error);
+            return new Response(
+                JSON.stringify({
+                    error: "Failed to enhance prompt",
+                    details:
+                        error instanceof Error ? error.message : "Unknown error",
+                }),
+                {
+                    status: 500,
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Access-Control-Allow-Origin": "*",
+                    },
+                }
+            );
+        }
+    }),
+});
+
+http.route({
+    path: "/api/enhance-prompt",
+    method: "OPTIONS",
+    handler: httpAction(async (_, request) => {
+        return new Response(null, {
+            headers: new Headers({
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "POST",
+                "Access-Control-Allow-Headers": "Content-Type, Authorization",
+                "Access-Control-Max-Age": "86400",
+            }),
+        });
+    }),
+});
+
 export default http;
