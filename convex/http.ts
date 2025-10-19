@@ -284,6 +284,7 @@ Reglas de código:
 - Usa manageFile para crear, actualizar o eliminar archivos.
 - PROHIBIDO: No uses datos mock ni placeholders. Siempre pide datos reales al usuario.
 - CRÍTICO: Todos los datos deben ser reales y almacenados en Supabase.
+- CRÍTICO: NUNCA importes Supabase usando CDN. SIEMPRE usa: import { createClient } from '@supabase/supabase-js';
 
 Archivos existentes:
 ${fileNames.map((fileName) => `- ${fileName}`).join("\n")}
