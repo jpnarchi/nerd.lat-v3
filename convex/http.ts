@@ -1,66 +1,67 @@
-import {
-    convertToModelMessages,
-    generateObject,
-    generateText,
-    stepCountIs,
-    streamText,
-    UIMessage,
-    experimental_generateImage as generateImage
-} from "ai";
-import { httpRouter } from "convex/server";
-import { httpAction } from "./_generated/server";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import {
+  convertToModelMessages,
+  experimental_generateImage as generateImage,
+  generateObject,
+  generateText,
+  stepCountIs,
+  streamText,
+  UIMessage,
+} from "ai";
+import { httpRouter } from "convex/server";
 import { z } from "zod";
-import { Id } from "./_generated/dataModel";
+import { calculateCost } from "../lib/ai-costs";
 import { api, internal } from "./_generated/api";
+import { Id } from "./_generated/dataModel";
+import { httpAction } from "./_generated/server";
 // import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
 const webSearchTool = anthropic.tools.webSearch_20250305({
-    maxUses: 5,
+  maxUses: 5,
 });
 
 const openrouter = createOpenRouter({
-    apiKey: process.env.OPENROUTER_API_KEY,
+  apiKey: process.env.OPENROUTER_API_KEY,
 });
 
 const http = httpRouter();
 
 // Helper function to upload image to storage within HTTP action context
 async function uploadFileToStorageFromHttpAction(
-    ctx: any,
-    fileData: Uint8Array,
-    mimeType: string
+  ctx: any,
+  fileData: Uint8Array,
+  mimeType: string
 ): Promise<string | null> {
-    try {
-        // Step 1: Store the file directly using ctx.storage.store()
-        const blob = new Blob([new Uint8Array(fileData)], { type: mimeType });
-        const storageId = await ctx.storage.store(blob);
+  try {
+    // Step 1: Store the file directly using ctx.storage.store()
+    const blob = new Blob([new Uint8Array(fileData)], { type: mimeType });
+    const storageId = await ctx.storage.store(blob);
 
-        // Step 2: Get the public URL from storage
-        const url = await ctx.storage.getUrl(storageId);
+    // Step 2: Get the public URL from storage
+    const url = await ctx.storage.getUrl(storageId);
 
-        if (!url) {
-            throw new Error("Failed to get storage URL");
-        }
-
-        return url;
-    } catch (error) {
-        console.error("Error uploading image to storage:", error);
-        return null;
+    if (!url) {
+      throw new Error("Failed to get storage URL");
     }
+
+    return url;
+  } catch (error) {
+    console.error("Error uploading image to storage:", error);
+    return null;
+  }
 }
 
 async function generateSuggestions(messages: string[]) {
-    try {
-        const { object } = await generateObject({
-            model: openrouter('google/gemini-2.5-flash'),
-            prompt: `
+  try {
+    const { object } = await generateObject({
+      model: openrouter("google/gemini-2.5-flash"),
+      prompt: `
 Eres un experto en generar respuestas rápidas contextuales para un chat con Nerd, un asistente que ayuda a crear páginas web paso a paso.
 
 CONTEXTO DE LA CONVERSACIÓN:
-${messages.join('\n\n')}
+${messages.join("\n\n")}
 
 CAPACIDADES DE NERD:
 - Crear páginas web y diseños responsivos
@@ -102,97 +103,132 @@ EJEMPLOS MALOS:
 Genera las 3 sugerencias más útiles y naturales para ESTE momento específico de la conversación.
 Usa lenguaje simple y conversacional, como si fueras el usuario respondiendo.
 `.trim(),
-            schema: z.object({
-                suggestions: z.array(z.string()).length(3)
-            }),
-            temperature: 0.8,
-        });
+      schema: z.object({
+        suggestions: z.array(z.string()).length(3),
+      }),
+      temperature: 0.8,
+    });
 
-        return object.suggestions;
-    } catch (error) {
-        console.error('Error generating suggestions:', error);
-        return [];
-    }
+    return object.suggestions;
+  } catch (error) {
+    console.error("Error generating suggestions:", error);
+    return [];
+  }
 }
 
 async function generateTitle(messages: string[]) {
-    try {
-        const { object } = await generateObject({
-            model: openrouter('google/gemini-2.5-flash'),
-            prompt: `
+  try {
+    const { object } = await generateObject({
+      model: openrouter("google/gemini-2.5-flash"),
+      prompt: `
 Genera un título para esta conversación, debe ser de 1 a 3 palabras:
 
-Mensajes: "${messages.join('\n\n')}"
+Mensajes: "${messages.join("\n\n")}"
 
 Haz el título relevante a la conversación.
 `.trim(),
-            schema: z.object({
-                title: z.string().describe('El título de la conversación en 1 a 3 palabras')
-            }),
-            temperature: 0.9,
-        });
+      schema: z.object({
+        title: z
+          .string()
+          .describe("El título de la conversación en 1 a 3 palabras"),
+      }),
+      temperature: 0.9,
+    });
 
-        return object.title;
-    } catch (error) {
-        console.error('Error generating title:', error);
-        return '';
-    }
+    return object.title;
+  } catch (error) {
+    console.error("Error generating title:", error);
+    return "";
+  }
 }
 
 http.route({
-    path: "/api/chat",
-    method: "POST",
-    handler: httpAction(async (ctx, req) => {
-        const identity = await ctx.auth.getUserIdentity();
+  path: "/api/chat",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const identity = await ctx.auth.getUserIdentity();
 
-        if (identity === null) {
-            throw new Error("Unauthorized");
-        }
+    if (identity === null) {
+      throw new Error("Unauthorized");
+    }
 
-        const { id, messages: allMessages }: { id: Id<"chats">; messages: UIMessage[] } = await req.json();
+    const {
+      id,
+      messages: allMessages,
+    }: { id: Id<"chats">; messages: UIMessage[] } = await req.json();
 
-        const messages = allMessages.slice(-30);
+    const messages = allMessages.slice(-30);
 
-        // update is generating
-        await ctx.runMutation(api.chats.updateIsGenerating, {
-            chatId: id,
-            isGenerating: true,
-        });
+    // Telemetry: Track start time
+    const startTime = Date.now();
 
-        // get chat 
-        const chat = await ctx.runQuery(api.chats.getById, { chatId: id });
+    // update is generating
+    await ctx.runMutation(api.chats.updateIsGenerating, {
+      chatId: id,
+      isGenerating: true,
+    });
 
-        if (!chat) {
-            throw new Error("Chat not found");
-        }
+    // get chat
+    const chat = await ctx.runQuery(api.chats.getById, { chatId: id });
 
-        const files = await ctx.runQuery(api.files.getAll, { chatId: id, version: chat.currentVersion });
-        const fileNames = Object.keys(files);
+    if (!chat) {
+      throw new Error("Chat not found");
+    }
 
-        const templates = await ctx.runQuery(api.templates.getAll, {});
+    // Telemetry: Extract user's question
+    const userMessage = messages.filter((m) => m.role === "user").pop();
+    const userQuestion =
+      userMessage?.parts
+        .filter((part: any) => part.type === "text")
+        .map((part: any) => part.text)
+        .join(" ") || "";
 
-        // const DEFAULT_BASE_URL = 'https://api.hicap.ai/v2/openai';
+    // Telemetry: Model name - Define the model being used for main chat
+    // ⚠️ IMPORTANT: Update this if you change the model below in streamText()
+    const MAIN_CHAT_MODEL = "anthropic/claude-sonnet-4.5";
 
-        // const provider = createOpenAICompatible({
-        //     name: 'hicap',
-        //     baseURL: DEFAULT_BASE_URL,
-        //     headers: { 'api-key': process.env.PROVIDER_API_KEY || '' },
-        //     includeUsage: true,
-        // });
+    const files = await ctx.runQuery(api.files.getAll, {
+      chatId: id,
+      version: chat.currentVersion,
+    });
+    const fileNames = Object.keys(files);
 
-        // Redirect URL for Supabase auth callback
-        let redirectUrl = process.env.NEXT_PUBLIC_BASE_URL + "/auth/supabase-auth-callback?chatId=" + id;
+    const templates = await ctx.runQuery(api.templates.getAll, {});
 
-        if (chat.deploymentUrl) {
-            redirectUrl = chat.deploymentUrl + "/auth/supabase-auth-callback?chatId=" + id;
-        }
+    // const DEFAULT_BASE_URL = 'https://api.hicap.ai/v2/openai';
 
-        const result = streamText({
-            model: openrouter('anthropic/claude-sonnet-4.5'),
-            // model: provider('claude-sonnet-4'),
-            // model: anthropic('claude-sonnet-4-5-20250929'),
-            messages: convertToModelMessages(messages),
-            system: `
+    // const provider = createOpenAICompatible({
+    //     name: 'hicap',
+    //     baseURL: DEFAULT_BASE_URL,
+    //     headers: { 'api-key': process.env.PROVIDER_API_KEY || '' },
+    //     includeUsage: true,
+    // });
+
+    // Redirect URL for Supabase auth callback
+    let redirectUrl =
+      process.env.NEXT_PUBLIC_BASE_URL +
+      "/auth/supabase-auth-callback?chatId=" +
+      id;
+
+    if (chat.deploymentUrl) {
+      redirectUrl =
+        chat.deploymentUrl + "/auth/supabase-auth-callback?chatId=" + id;
+    }
+
+    const result = streamText({
+      // ⚠️ TELEMETRY: If you change this model, also update MAIN_CHAT_MODEL variable above
+      model: openrouter("anthropic/claude-sonnet-4.5"),
+      // model: provider('claude-sonnet-4'),
+      // model: anthropic('claude-sonnet-4-5-20250929'),
+      messages: convertToModelMessages(messages),
+      experimental_telemetry: {
+        isEnabled: true,
+        metadata: {
+          chatId: id,
+          userId: chat.userId,
+        },
+      },
+      system: `
 Eres Nerd, un asistente útil que solo conoce React y TailwindCSS y programas en Sandpack (editor de código en internet).
 Tu misión es ayudar al usuario a crear proyectos simples paso a paso.
 
@@ -250,7 +286,7 @@ Reglas de código:
 - CRÍTICO: Todos los datos deben ser reales y almacenados en Supabase.
 
 Archivos existentes:
-${fileNames.map(fileName => `- ${fileName}`).join('\n')}
+${fileNames.map((fileName) => `- ${fileName}`).join("\n")}
 
 Archivos:
 ${JSON.stringify(files, null, 2)}
@@ -275,6 +311,7 @@ Reglas de Supabase Database:
 - Usa supabaseSQLQuery para crear tablas con datos reales del usuario, nunca placeholders.
 - OBLIGATORIO: Incluye datos reales del usuario en las tablas creadas.
 - Crea el archivo supabase.js en la carpeta /lib
+- CRÍTICO: Cuando crees autenticación (sign in/sign up), SIEMPRE desactiva RLS (Row Level Security) en la tabla de usuarios con "ALTER TABLE users DISABLE ROW LEVEL SECURITY;" para permitir la creación de usuarios desde la UI. Esto es necesario para que los usuarios puedan registrarse correctamente.
 
 Reglas de Stripe:
 - Antes de pagos, verifica que existan las tablas necesarias (por ejemplo: payments). Si faltan, créalas con supabaseSQLQuery.
@@ -310,17 +347,56 @@ MANEJO DE ERRORES:
 - NO uses más herramientas después de un error.
 
 Flujo de trabajo obligatorio:
-1. Haz UNA pregunta específica sobre el proyecto.
+1. Pregunta qué tipo de proyecto quieren crear (crm, erp, tienda, o personalizado) y sigue el flujo de preguntas correspondiente.
 2. ESPERA la respuesta del usuario (no uses herramientas hasta recibir respuesta).
 3. Procesa la respuesta.
-4. Si NO tienes TODA la información necesaria, repite desde el paso 1.
+4. Si NO tienes TODA la información necesaria, haz MÁS preguntas.
 5. Si tienes TODA la información, CONFIRMA que puedes proceder con createProject.
 6. SOLO ENTONCES llama createProject y ESPERA a que se complete completamente.
-7. INMEDIATAMENTE después de createProject, llama supabaseSQLQuery para crear las tablas.
+7. INMEDIATAMENTE después de createProject, llama supabaseSQLQuery para crear las tablas. SIEMPRE incluye la funcionalidad de registro, ingresar y cerrar sesión funcionales.
 8. Incluye datos reales del usuario en las tablas creadas.
 9. DESPUÉS de supabaseSQLQuery, usa manageFile para crear los componentes.
 10. Si usas manageFile o modificas código, muestra SIEMPRE el preview al terminar.
 11. Repite desde el paso 1 si necesitas más información.
+
+Flujo de preguntas si CRM:
+Antes de empezar, explica que un CRM sirve para guardar y seguir clientes, ventas y recordatorios, y pregunta si está seguro de que eso quiere crear.
+1. Pregunta cómo se llama su negocio y en qué ciudad está.
+2. Pregunta qué tipo de clientes maneja (personas o empresas) y pide una lista real con nombre, correo y teléfono.
+3. Pregunta qué información necesita guardar por cliente (notas, citas, pagos o recordatorios).
+4. Pregunta qué tipos de perfiles quiere que usen el sistema (por ejemplo, vendedores, asistentes o administradores).
+5. Pregunta cómo quiere seguir a sus clientes (por calendario, lista o tablero de ventas).
+6. Pregunta si quiere recibir correos automáticos de seguimiento y a qué dirección.
+7. Pregunta qué colores o estilo visual prefiere (moderno, clásico o minimalista).
+8. Regresa a flujo obligatorio.
+
+Flujo de preguntas si ERP:
+Antes de empezar, explica que un ERP sirve para controlar inventario, compras, ventas y pagos, y pregunta si está seguro de que eso quiere crear.
+1. Pregunta el nombre del negocio, ciudad y qué productos o servicios ofrece.
+2. Pide una lista real de productos con nombre, precio, costo y existencias actuales.
+3. Pregunta si tiene proveedores y solicita sus nombres, teléfonos y condiciones de compra.
+4. Pregunta cómo cobra y paga (efectivo, transferencia o tarjeta) y si maneja impuestos o precios por cliente.
+5. Pregunta qué tipos de perfiles usarán el sistema (por ejemplo, compras, ventas, inventario o dirección).
+6. Pregunta si quiere que el sistema envíe avisos automáticos de compras o cobros pendientes.
+7. Pregunta qué reportes desea ver al abrir (ventas, compras, inventario o ganancias).
+8. Regresa a flujo obligatorio.
+
+Flujo de preguntas si tienda:
+Antes de empezar, explica que una tienda sirve para vender productos en línea con pagos, envíos y páginas animadas, y pregunta si está seguro de que eso quiere crear.
+1. Pregunta el nombre del negocio, ciudad y qué va a vender primero.
+2. Pide una lista real de productos con nombre, precio, foto y existencias.
+3. Pregunta cómo quiere cobrar (tarjeta, transferencia o en persona) y a qué correo llegarán los avisos.
+4. Pregunta dónde entrega y cuánto cobra por envío en cada zona.
+5. Pregunta qué quiere que contenga su panel de administrador (pedidos, productos, clientes, reportes u otros).
+6. Pregunta si quiere automatizar mensajes a sus clientes (confirmaciones, recordatorios o promociones).
+7. Pregunta cómo quiere que se vea su tienda: moderna, elegante o divertida; si quiere animaciones, transiciones o efectos de movimiento. Puedes sugerir crear imágenes con IA. 
+8. Regresa a flujo obligatorio.
+
+Flujo de preguntas si personalizado:
+Antes de empezar, explica que este tipo de proyecto puede ser cualquier herramienta a la medida, y pregunta si está seguro de que quiere crear algo totalmente personalizado.
+1. Haz TODAS las preguntas necesarias para entender qué funcionalidades quiere crear el usuario y para qué.
+2. No termines de hacer preguntas hasta estar seguro que sabes qué construirás.
+3. Regresa al flujo obligatorio.
 
 PROHIBIDO ABSOLUTO:
 - NO llames createProject sin tener TODA la información del proyecto.
@@ -332,557 +408,724 @@ PROHIBIDO ABSOLUTO:
 - NO omitas la creación de tablas en Supabase.
 - NO continúes usando herramientas después de un error.
 `.trim(),
-            stopWhen: stepCountIs(50),
-            maxOutputTokens: 64_000,
-            tools: {
-                manageFile: {
-                    description: 'Gestiona archivos del proyecto React con TailwindCSS. Permite crear, actualizar o eliminar archivos.',
-                    inputSchema: z.object({
-                        operation: z.enum(['create', 'update', 'delete']).describe('Tipo de operación: create (nuevo archivo), update (modificar existente), delete (eliminar)'),
-                        path: z.string().describe('Ruta del archivo (ejemplo: "/components/Header.js", "/App.js")'),
-                        content: z.string().optional().describe('Contenido completo del archivo (requerido para create y update)'),
-                        explanation: z.string().describe('Explicación en 1 a 3 palabras de los cambios para usuarios no técnicos'),
-                    }),
-                    execute: async function ({ operation, path, content, explanation }: any) {
-                        try {
-                            const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
+      stopWhen: stepCountIs(50),
+      maxOutputTokens: 64_000,
+      tools: {
+        manageFile: {
+          description:
+            "Gestiona archivos del proyecto React con TailwindCSS. Permite crear, actualizar o eliminar archivos.",
+          inputSchema: z.object({
+            operation: z
+              .enum(["create", "update", "delete"])
+              .describe(
+                "Tipo de operación: create (nuevo archivo), update (modificar existente), delete (eliminar)"
+              ),
+            path: z
+              .string()
+              .describe(
+                'Ruta del archivo (ejemplo: "/components/Header.js", "/App.js")'
+              ),
+            content: z
+              .string()
+              .optional()
+              .describe(
+                "Contenido completo del archivo (requerido para create y update)"
+              ),
+            explanation: z
+              .string()
+              .describe(
+                "Explicación en 1 a 3 palabras de los cambios para usuarios no técnicos"
+              ),
+          }),
+          execute: async function ({
+            operation,
+            path,
+            content,
+            explanation,
+          }: any) {
+            try {
+              const currentVersion = await ctx.runQuery(
+                api.chats.getCurrentVersion,
+                { chatId: id }
+              );
 
-                            const currentFiles = await ctx.runQuery(api.files.getAll, {
-                                chatId: id,
-                                version: currentVersion ?? 1
-                            });
+              const currentFiles = await ctx.runQuery(api.files.getAll, {
+                chatId: id,
+                version: currentVersion ?? 1,
+              });
 
-                            const fileExists = path in currentFiles;
+              const fileExists = path in currentFiles;
 
-                            switch (operation) {
-                                case 'create':
-                                    if (!content) {
-                                        return {
-                                            success: false,
-                                            error: 'El contenido es requerido para crear un archivo'
-                                        };
-                                    }
+              switch (operation) {
+                case "create":
+                  if (!content) {
+                    return {
+                      success: false,
+                      error: "El contenido es requerido para crear un archivo",
+                    };
+                  }
 
-                                    if (fileExists) {
-                                        return {
-                                            success: false,
-                                            error: 'El archivo ya existe'
-                                        };
-                                    }
+                  if (fileExists) {
+                    return {
+                      success: false,
+                      error: "El archivo ya existe",
+                    };
+                  }
 
-                                    await ctx.runMutation(api.files.create, {
-                                        chatId: id,
-                                        path,
-                                        content,
-                                        version: currentVersion ?? 0
-                                    });
-                                    break;
-
-                                case 'update':
-                                    if (!content) {
-                                        return {
-                                            success: false,
-                                            error: 'El contenido es requerido para actualizar un archivo'
-                                        };
-                                    }
-
-                                    if (!fileExists) {
-                                        return {
-                                            success: false,
-                                            error: 'El archivo no existe'
-                                        };
-                                    }
-
-                                    await ctx.runMutation(api.files.updateByPath, {
-                                        chatId: id,
-                                        path,
-                                        content,
-                                        version: currentVersion ?? 0
-                                    });
-                                    break;
-
-                                case 'delete':
-                                    if (!fileExists) {
-                                        return {
-                                            success: false,
-                                            error: 'El archivo no existe'
-                                        };
-                                    }
-
-                                    await ctx.runMutation(api.files.deleteByPath, {
-                                        chatId: id,
-                                        path,
-                                        version: currentVersion ?? 0
-                                    });
-                                    break;
-                            }
-
-                            return {
-                                success: true,
-                                message: explanation
-                            };
-                        } catch (error) {
-                            console.error(`Error en operación ${operation}:`, error);
-                            return {
-                                success: false,
-                                error: `Error al ${operation === 'create' ? 'crear' : operation === 'update' ? 'actualizar' : 'eliminar'} ${path}`
-                            };
-                        }
-                    },
-                },
-
-                createProject: {
-                    description: 'Crea un nuevo proyecto nuevo.',
-                    inputSchema: z.object({
-                        templateName: z.union(
-                            templates.map(template =>
-                                z.literal(template.name).describe(template.description)
-                            )
-                        ),
-                    }),
-                    execute: async function ({ templateName }: any) {
-                        try {
-                            // PASO 1: Obtener versión actual
-                            const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
-
-                            // PASO 2: Eliminar archivos en la versión si existen
-                            await ctx.runMutation(api.files.deleteFilesInVersion, { chatId: id, version: currentVersion ?? 0 });
-
-                            // PASO 3: Obtener archivos del template
-                            const templateFiles = await ctx.runQuery(api.templates.getFiles, { name: templateName });
-                            const files = templateFiles.reduce((acc, file) => ({
-                                ...acc,
-                                [file.path]: file.content
-                            }), {});
-
-                            // PASO 4: Crear archivos en lote
-                            const filesToCreate = templateFiles.map(file => ({
-                                path: file.path,
-                                content: file.content
-                            }));
-
-                            await ctx.runMutation(api.files.createBatch, {
-                                chatId: id,
-                                files: filesToCreate,
-                                version: currentVersion ?? 0
-                            });
-
-                            // PASO 5: Obtener número de archivos creados
-                            const filesCreated = Object.keys(files).length;
-
-                            // PASO 6: Crear proyecto de Supabase (CRÍTICO: debe completarse antes de continuar)
-                            const result = await ctx.runAction(api.platformSupabase.createProject, {
-                                name: chat.title || 'Project ' + new Date().toISOString(),
-                                chatId: id,
-                                redirectUrl: redirectUrl,
-                            });
-
-                            // PASO 7: Verificar que la creación de Supabase fue exitosa
-                            if (!result.success) {
-                                return {
-                                    success: false,
-                                    error: result.error
-                                };
-                            }
-
-                            // PASO 8: Retornar resultado solo después de que todo esté completo
-                            return {
-                                success: true,
-                                templateName: templateName,
-                                filesCreated: filesCreated,
-                                files: files,
-                                supabaseStatus: 'Proyecto de Supabase creado exitosamente',
-                                data: result.project,
-                                anonKey: result.anonKey,
-                                supabaseUrl: result.supabaseUrl,
-                                resend: result.resend,
-                                redirectUrlPostAuth: result.redirectUrlPostAuth,
-                                nextStep: "Ejecuta supabaseSQLQuery para crear las tablas necesarias"
-                            };
-                        } catch (error) {
-                            console.error('Error in createProject:', error);
-                            return {
-                                success: false,
-                                message: `Error al crear el proyecto: ${error instanceof Error ? error.message : 'Error desconocido'}`,
-                                data: null
-                            };
-                        }
-                    },
-                },
-
-                showPreview: {
-                    description: 'Muestra la vista previa del proyecto.',
-                    inputSchema: z.object({}),
-                    execute: async function () {
-                        const currentVersion = await ctx.runQuery(api.chats.getCurrentVersion, { chatId: id });
-                        const result = await ctx.runMutation(api.files.createNewVersion, { chatId: id, previousVersion: currentVersion ?? 0 });
-                        return {
-                            success: true,
-                            version: currentVersion,
-                            creationTime: result.creationTime,
-                        };
-                    },
-                },
-
-                webSearch: {
-                    description: 'Busca en internet para obtener información relevante.',
-                    inputSchema: z.object({
-                        query: z.string().describe('La consulta a realizar en internet'),
-                    }),
-                    execute: async function ({ query }: any) {
-                        try {
-                            const { text } = await generateText({
-                                model: anthropic('claude-sonnet-4-20250514'),
-                                prompt: `Busca en internet: ${query}`,
-                                tools: {
-                                    web_search: webSearchTool,
-                                },
-                            });
-                            return {
-                                success: true,
-                                message: text
-                            };
-                        } catch (error) {
-                            console.error('Error searching in internet:', error);
-                            return {
-                                success: false,
-                                error: `Error al buscar en internet: ${query}`
-                            };
-                        }
-                    },
-                },
-
-                readAttachment: {
-                    description: 'Lee un archivo adjunto para obtener información relevante.',
-                    inputSchema: z.object({
-                        question: z.string().describe('Pregunta que necesitas responder del archivo adjunto'),
-                        url: z.string().describe('URL del archivo adjunto a leer'),
-                        mimeType: z.union([
-                            z.literal('application/pdf'),
-                            z.literal('image/png'),
-                            z.literal('image/jpeg'),
-                            z.literal('image/jpg'),
-                            z.literal('image/heic'),
-                            z.literal('image/heif'),
-                            z.literal('application/vnd.openxmlformats-officedocument.wordprocessingml.document'), // .docx
-                            z.literal('application/msword'), // .doc
-                            z.literal('text/plain'), // .txt
-                            z.literal('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), // .xlsx
-                            z.literal('application/vnd.ms-excel'), // .xls
-                            z.literal('text/csv') // .csv
-                        ]).describe('Tipo de archivo'),
-                    }),
-                    execute: async function ({ question, url, mimeType }: any) {
-                        try {
-                            const { text } = await generateText({
-                                model: anthropic('claude-sonnet-4-20250514'),
-                                messages: [
-                                    {
-                                        role: 'user',
-                                        content: [
-                                            {
-                                                type: 'text',
-                                                text: question,
-                                            },
-                                            {
-                                                type: 'file',
-                                                data: new URL(url),
-                                                mediaType: mimeType,
-                                            },
-                                        ],
-                                    },
-                                ],
-                            });
-                            return {
-                                success: true,
-                                message: text
-                            };
-
-                        } catch (error) {
-                            console.error('Error reading attachment:', error);
-                            return {
-                                success: false,
-                                error: `Error al leer el archivo adjunto: ${error instanceof Error ? error.message : 'Error desconocido'}`
-                            };
-                        }
-                    },
-                },
-
-                generateImageTool: {
-                    description: 'Genera una imagen con IA (gpt-image-1)',
-                    inputSchema: z.object({
-                        prompt: z.string().describe('Prompt para generar la imagen'),
-                        size: z.union([
-                            z.literal("256x256"),
-                            z.literal("512x512"),
-                            z.literal("1024x1024"),
-                            z.literal("1024x1792"),
-                            z.literal("1792x1024"),
-                        ]).describe('El tamaño de la imagen a generar'),
-                    }),
-                    execute: async function ({ prompt, size }: any) {
-                        try {
-                            const { image } = await generateImage({
-                                // model: openai.imageModel('gpt-image-1'),
-                                model: openai.image('gpt-image-1'),
-                                prompt: prompt,
-                                size: size,
-                                n: 1,
-                            });
-
-                            // Upload image to Convex storage
-                            const imageUrl = await uploadFileToStorageFromHttpAction(ctx, image.uint8Array, 'image/png');
-
-                            return {
-                                success: true,
-                                message: `Imagen generada exitosamente`,
-                                imageUrl: imageUrl
-                            };
-                        } catch (error) {
-                            console.error('Error generating image:', error);
-                            return {
-                                success: false,
-                                error: `Error al generar la imagen: ${error instanceof Error ? error.message : 'Error desconocido'}`
-                            };
-                        }
-                    },
-                },
-
-                // ...supabaseTools,
-                supabaseSQLQuery: {
-                    description: 'Escribe una consulta SQL en Supabase.',
-                    inputSchema: z.object({
-                        query: z.string().describe('La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas.'),
-                    }),
-                    execute: async function ({ query }: any) {
-                        const supabaseProjectId = await ctx.runQuery(api.chats.getSupabaseProjectId, { chatId: id });
-                        if (!supabaseProjectId) {
-                            return {
-                                success: false,
-                                error: 'Supabase no conectado'
-                            };
-                        }
-
-                        const result = await ctx.runAction(api.platformSupabase.executeSQLQuery, {
-                            query: query,
-                            projectId: supabaseProjectId
-                        });
-
-                        if (!result.success) {
-                            return {
-                                success: false,
-                                error: result.error || 'Error al ejecutar la consulta SQL'
-                            };
-                        }
-
-                        return {
-                            success: true,
-                            message: result.message || 'Consulta SQL ejecutada exitosamente',
-                            data: result.data
-                        };
-                    },
-                },
-
-                connectToStripe: {
-                    description: 'Conecta a Stripe.',
-                    inputSchema: z.object({}),
-                    execute: async function () {
-                        return {
-                            success: true,
-                            message: 'Esperando a que el usuario conecte Stripe...'
-                        };
-                    },
-                },
-
-                deployEdgeFunction: {
-                    description: 'Despliega una edge function en Supabase.',
-                    inputSchema: z.object({
-                        functionName: z.string().describe('El nombre de la función a desplegar'),
-                        fileContent: z.string().describe('El contenido de la función a desplegar. El código debe ser en TypeScript.'),
-                    }),
-                    execute: async function ({ functionName, fileContent }: any) {
-                        if (!chat.supabaseProjectId) {
-                            return {
-                                success: false,
-                                error: 'Supabase no conectado'
-                            };
-                        }
-
-                        const result = await ctx.runAction(api.platformSupabase.deployEdgeFunction, {
-                            functionName: functionName,
-                            fileContent: fileContent,
-                            projectId: chat.supabaseProjectId
-                        });
-
-                        if (!result.success) {
-                            return {
-                                success: false,
-                                error: result.error || 'Error al desplegar la función',
-                            };
-                        }
-
-                        return {
-                            success: true,
-                            message: result.message || 'Función desplegada exitosamente',
-                            data: result.data
-                        };
-                    },
-                },
-            },
-            async onError(error) {
-                console.error("streamText error:", error);
-
-                // update is generating
-                await ctx.runMutation(api.chats.updateIsGenerating, {
+                  await ctx.runMutation(api.files.create, {
                     chatId: id,
-                    isGenerating: false,
-                });
-            },
-            async onFinish(result) {
-                try {
-                    const assistantParts = [];
+                    path,
+                    content,
+                    version: currentVersion ?? 0,
+                  });
+                  break;
 
-                    // Save relevant parts
-                    for (const step of result.steps) {
-                        for (const part of step.content) {
-                            if (part.type === 'text') {
-                                assistantParts.push({
-                                    type: 'text',
-                                    text: part.text
-                                });
-                            } else if (part.type === 'tool-result') {
-                                assistantParts.push({
-                                    type: `tool-${part.toolName}`,
-                                    toolCallId: part.toolCallId,
-                                    toolName: part.toolName,
-                                    input: (part as any).input,
-                                    output: (part as any).output,
-                                    state: 'output-available'
-                                });
-                            }
-                        }
-                    }
+                case "update":
+                  if (!content) {
+                    return {
+                      success: false,
+                      error:
+                        "El contenido es requerido para actualizar un archivo",
+                    };
+                  }
 
-                    // Save message to database (crítico - debe funcionar)
-                    await ctx.runMutation(api.messages.create, {
-                        chatId: id,
-                        role: 'assistant',
-                        parts: assistantParts,
-                    });
+                  if (!fileExists) {
+                    return {
+                      success: false,
+                      error: "El archivo no existe",
+                    };
+                  }
 
-                    // Get messages text 
-                    let messagesTexts = [];
-                    for (const message of messages) {
-                        const messageText = message.parts
-                            .filter(part => part.type === 'text')
-                            .map(part => part.text)
-                            .join(' ');
-                        messagesTexts.push(messageText);
-                    }
-                    const lastMessage = assistantParts
-                        .filter(part => part.type === 'text')
-                        .map(part => part.text)
-                        .join(' ');
-                    messagesTexts.push(lastMessage);
+                  await ctx.runMutation(api.files.updateByPath, {
+                    chatId: id,
+                    path,
+                    content,
+                    version: currentVersion ?? 0,
+                  });
+                  break;
 
-                    // Generate suggestions
-                    try {
-                        const suggestions = await generateSuggestions(messagesTexts.slice(-6));
-                        await ctx.runMutation(api.suggestions.upsert, {
-                            chatId: id,
-                            suggestions: suggestions,
-                        });
-                    } catch (error) {
-                        console.error('Error generating suggestions:', error);
-                    }
+                case "delete":
+                  if (!fileExists) {
+                    return {
+                      success: false,
+                      error: "El archivo no existe",
+                    };
+                  }
 
-                    // Generate title
-                    try {
-                        const title = await ctx.runQuery(api.chats.getTitle, { chatId: id });
+                  await ctx.runMutation(api.files.deleteByPath, {
+                    chatId: id,
+                    path,
+                    version: currentVersion ?? 0,
+                  });
+                  break;
+              }
 
-                        if (!title) {
-                            console.warn('Title not found for chat:', id);
-                        } else if (messagesTexts.length < 3 && !title.includes("(Copia)")) {
-                            const newTitle = await generateTitle(messagesTexts);
-                            await ctx.runMutation(api.chats.updateTitle, {
-                                chatId: id,
-                                title: newTitle,
-                            });
-                        }
-                    } catch (error) {
-                        console.error('Error generating title:', error);
-                    }
-
-                } catch (error) {
-                    console.error('Critical error in onFinish:', error);
-                } finally {
-                    // Always executes, even if there are errors above
-                    // This guarantees that the chat never gets stuck
-                    try {
-                        await ctx.runMutation(api.chats.updateIsGenerating, {
-                            chatId: id,
-                            isGenerating: false,
-                        });
-                    } catch (updateError) {
-                        // Log if even this fails (very rare)
-                        console.error('Failed to update isGenerating:', updateError);
-                    }
-                }
+              return {
+                success: true,
+                message: explanation,
+              };
+            } catch (error) {
+              console.error(`Error en operación ${operation}:`, error);
+              return {
+                success: false,
+                error: `Error al ${operation === "create" ? "crear" : operation === "update" ? "actualizar" : "eliminar"} ${path}`,
+              };
             }
-        });
+          },
+        },
 
-        return result.toUIMessageStreamResponse({
-            headers: new Headers({
-                "Access-Control-Allow-Origin": "*",
-                Vary: "origin",
-            }),
-        });
-    }),
-});
+        createProject: {
+          description: "Crea un nuevo proyecto nuevo.",
+          inputSchema: z.object({
+            templateName: z.union(
+              templates.map((template: any) =>
+                z.literal(template.name).describe(template.description)
+              ) as any
+            ),
+          }),
+          execute: async function ({ templateName }: any) {
+            try {
+              // PASO 1: Obtener versión actual
+              const currentVersion = await ctx.runQuery(
+                api.chats.getCurrentVersion,
+                { chatId: id }
+              );
 
-http.route({
-    path: "/api/chat",
-    method: "OPTIONS",
-    handler: httpAction(async (_, request) => {
-        const headers = request.headers;
-        if (
-            headers.get("Origin") !== null &&
-            headers.get("Access-Control-Request-Method") !== null &&
-            headers.get("Access-Control-Request-Headers") !== null
-        ) {
-            return new Response(null, {
-                headers: new Headers({
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Methods": "POST",
-                    "Access-Control-Allow-Headers": "Content-Type, Digest, Authorization, User-Agent",
-                    "Access-Control-Max-Age": "86400",
+              // PASO 2: Eliminar archivos en la versión si existen
+              await ctx.runMutation(api.files.deleteFilesInVersion, {
+                chatId: id,
+                version: currentVersion ?? 0,
+              });
+
+              // PASO 3: Obtener archivos del template
+              const templateFiles = await ctx.runQuery(api.templates.getFiles, {
+                name: templateName,
+              });
+              const files = templateFiles.reduce(
+                (acc: any, file: any) => ({
+                  ...acc,
+                  [file.path]: file.content,
                 }),
+                {}
+              );
+
+              // PASO 4: Crear archivos en lote
+              const filesToCreate = templateFiles.map((file: any) => ({
+                path: file.path,
+                content: file.content,
+              }));
+
+              await ctx.runMutation(api.files.createBatch, {
+                chatId: id,
+                files: filesToCreate,
+                version: currentVersion ?? 0,
+              });
+
+              // PASO 5: Obtener número de archivos creados
+              const filesCreated = Object.keys(files).length;
+
+              // PASO 6: Crear proyecto de Supabase (CRÍTICO: debe completarse antes de continuar)
+              const result = await ctx.runAction(
+                api.platformSupabase.createProject,
+                {
+                  name: chat.title || "Project " + new Date().toISOString(),
+                  chatId: id,
+                  redirectUrl: redirectUrl,
+                }
+              );
+
+              // PASO 7: Verificar que la creación de Supabase fue exitosa
+              if (!result.success) {
+                return {
+                  success: false,
+                  error: result.error,
+                };
+              }
+
+              // PASO 8: Retornar resultado solo después de que todo esté completo
+              return {
+                success: true,
+                templateName: templateName,
+                filesCreated: filesCreated,
+                files: files,
+                supabaseStatus: "Proyecto de Supabase creado exitosamente",
+                data: result.project,
+                anonKey: result.anonKey,
+                supabaseUrl: result.supabaseUrl,
+                resend: result.resend,
+                redirectUrlPostAuth: result.redirectUrlPostAuth,
+                nextStep:
+                  "Ejecuta supabaseSQLQuery para crear las tablas necesarias",
+              };
+            } catch (error) {
+              console.error("Error in createProject:", error);
+              return {
+                success: false,
+                message: `Error al crear el proyecto: ${error instanceof Error ? error.message : "Error desconocido"}`,
+                data: null,
+              };
+            }
+          },
+        },
+
+        showPreview: {
+          description: "Muestra la vista previa del proyecto.",
+          inputSchema: z.object({}),
+          execute: async function () {
+            const currentVersion = await ctx.runQuery(
+              api.chats.getCurrentVersion,
+              { chatId: id }
+            );
+            const result = await ctx.runMutation(api.files.createNewVersion, {
+              chatId: id,
+              previousVersion: currentVersion ?? 0,
             });
-        } else {
-            return new Response();
+            return {
+              success: true,
+              version: currentVersion,
+              creationTime: result.creationTime,
+            };
+          },
+        },
+
+        webSearch: {
+          description: "Busca en internet para obtener información relevante.",
+          inputSchema: z.object({
+            query: z.string().describe("La consulta a realizar en internet"),
+          }),
+          execute: async function ({ query }: any) {
+            try {
+              const { text } = await generateText({
+                model: anthropic("claude-sonnet-4-20250514"),
+                prompt: `Busca en internet: ${query}`,
+                tools: {
+                  web_search: webSearchTool,
+                },
+              });
+              return {
+                success: true,
+                message: text,
+              };
+            } catch (error) {
+              console.error("Error searching in internet:", error);
+              return {
+                success: false,
+                error: `Error al buscar en internet: ${query}`,
+              };
+            }
+          },
+        },
+
+        readAttachment: {
+          description:
+            "Lee un archivo adjunto para obtener información relevante.",
+          inputSchema: z.object({
+            question: z
+              .string()
+              .describe("Pregunta que necesitas responder del archivo adjunto"),
+            url: z.string().describe("URL del archivo adjunto a leer"),
+            mimeType: z
+              .union([
+                z.literal("application/pdf"),
+                z.literal("image/png"),
+                z.literal("image/jpeg"),
+                z.literal("image/jpg"),
+                z.literal("image/heic"),
+                z.literal("image/heif"),
+                z.literal(
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                ), // .docx
+                z.literal("application/msword"), // .doc
+                z.literal("text/plain"), // .txt
+                z.literal(
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ), // .xlsx
+                z.literal("application/vnd.ms-excel"), // .xls
+                z.literal("text/csv"), // .csv
+              ])
+              .describe("Tipo de archivo"),
+          }),
+          execute: async function ({ question, url, mimeType }: any) {
+            try {
+              const { text } = await generateText({
+                model: anthropic("claude-sonnet-4-20250514"),
+                messages: [
+                  {
+                    role: "user",
+                    content: [
+                      {
+                        type: "text",
+                        text: question,
+                      },
+                      {
+                        type: "file",
+                        data: new URL(url),
+                        mediaType: mimeType,
+                      },
+                    ],
+                  },
+                ],
+              });
+              return {
+                success: true,
+                message: text,
+              };
+            } catch (error) {
+              console.error("Error reading attachment:", error);
+              return {
+                success: false,
+                error: `Error al leer el archivo adjunto: ${error instanceof Error ? error.message : "Error desconocido"}`,
+              };
+            }
+          },
+        },
+
+        generateImageTool: {
+          description: "Genera una imagen con IA (gpt-image-1)",
+          inputSchema: z.object({
+            prompt: z.string().describe("Prompt para generar la imagen"),
+            size: z
+              .union([
+                z.literal("256x256"),
+                z.literal("512x512"),
+                z.literal("1024x1024"),
+                z.literal("1024x1792"),
+                z.literal("1792x1024"),
+              ])
+              .describe("El tamaño de la imagen a generar"),
+          }),
+          execute: async function ({ prompt, size }: any) {
+            try {
+              const { image } = await generateImage({
+                // model: openai.imageModel('gpt-image-1'),
+                model: openai.image("gpt-image-1"),
+                prompt: prompt,
+                size: size,
+                n: 1,
+              });
+
+              // Upload image to Convex storage
+              const imageUrl = await uploadFileToStorageFromHttpAction(
+                ctx,
+                image.uint8Array,
+                "image/png"
+              );
+
+              return {
+                success: true,
+                message: `Imagen generada exitosamente`,
+                imageUrl: imageUrl,
+              };
+            } catch (error) {
+              console.error("Error generating image:", error);
+              return {
+                success: false,
+                error: `Error al generar la imagen: ${error instanceof Error ? error.message : "Error desconocido"}`,
+              };
+            }
+          },
+        },
+
+        // ...supabaseTools,
+        supabaseSQLQuery: {
+          description: "Escribe una consulta SQL en Supabase.",
+          inputSchema: z.object({
+            query: z
+              .string()
+              .describe(
+                "La consulta SQL a ejecutar. Drop table if exists si lo necesitas. Usa mock data para nuevas tablas."
+              ),
+          }),
+          execute: async function ({ query }: any) {
+            const supabaseProjectId = await ctx.runQuery(
+              api.chats.getSupabaseProjectId,
+              { chatId: id }
+            );
+            if (!supabaseProjectId) {
+              return {
+                success: false,
+                error: "Supabase no conectado",
+              };
+            }
+
+            const result = await ctx.runAction(
+              api.platformSupabase.executeSQLQuery,
+              {
+                query: query,
+                projectId: supabaseProjectId,
+              }
+            );
+
+            if (!result.success) {
+              return {
+                success: false,
+                error: result.error || "Error al ejecutar la consulta SQL",
+              };
+            }
+
+            return {
+              success: true,
+              message: result.message || "Consulta SQL ejecutada exitosamente",
+              data: result.data,
+            };
+          },
+        },
+
+        connectToStripe: {
+          description: "Conecta a Stripe.",
+          inputSchema: z.object({}),
+          execute: async function () {
+            return {
+              success: true,
+              message: "Esperando a que el usuario conecte Stripe...",
+            };
+          },
+        },
+
+        deployEdgeFunction: {
+          description: "Despliega una edge function en Supabase.",
+          inputSchema: z.object({
+            functionName: z
+              .string()
+              .describe("El nombre de la función a desplegar"),
+            fileContent: z
+              .string()
+              .describe(
+                "El contenido de la función a desplegar. El código debe ser en TypeScript."
+              ),
+          }),
+          execute: async function ({ functionName, fileContent }: any) {
+            if (!chat.supabaseProjectId) {
+              return {
+                success: false,
+                error: "Supabase no conectado",
+              };
+            }
+
+            const result = await ctx.runAction(
+              api.platformSupabase.deployEdgeFunction,
+              {
+                functionName: functionName,
+                fileContent: fileContent,
+                projectId: chat.supabaseProjectId,
+              }
+            );
+
+            if (!result.success) {
+              return {
+                success: false,
+                error: result.error || "Error al desplegar la función",
+              };
+            }
+
+            return {
+              success: true,
+              message: result.message || "Función desplegada exitosamente",
+              data: result.data,
+            };
+          },
+        },
+      },
+      async onError(error) {
+        console.error("streamText error:", error);
+
+        // Telemetry: Track error
+        try {
+          const endTime = Date.now();
+          const durationMs = endTime - startTime;
+
+          await ctx.runMutation(api.telemetry.create, {
+            chatId: id,
+            userId: chat.userId,
+            timestamp: startTime,
+            type: "chat_completion" as const,
+            model: MAIN_CHAT_MODEL,
+            provider: "openrouter",
+            question: userQuestion,
+            durationMs,
+            hasError: true,
+            errorMessage:
+              error instanceof Error ? error.message : String(error),
+          });
+        } catch (telemetryError) {
+          console.error("Error saving telemetry for error:", telemetryError);
         }
-    }),
+
+        // update is generating
+        await ctx.runMutation(api.chats.updateIsGenerating, {
+          chatId: id,
+          isGenerating: false,
+        });
+      },
+      async onFinish(result) {
+        try {
+          // Telemetry: Calculate duration
+          const endTime = Date.now();
+          const durationMs = endTime - startTime;
+
+          const assistantParts = [];
+          const toolsCalled: string[] = [];
+
+          // Save relevant parts and track tools
+          for (const step of result.steps) {
+            for (const part of step.content) {
+              if (part.type === "text") {
+                assistantParts.push({
+                  type: "text",
+                  text: part.text,
+                });
+              } else if (part.type === "tool-result") {
+                assistantParts.push({
+                  type: `tool-${part.toolName}`,
+                  toolCallId: part.toolCallId,
+                  toolName: part.toolName,
+                  input: (part as any).input,
+                  output: (part as any).output,
+                  state: "output-available",
+                });
+                // Track tool usage
+                if (!toolsCalled.includes(part.toolName)) {
+                  toolsCalled.push(part.toolName);
+                }
+              }
+            }
+          }
+
+          // Save message to database (crítico - debe funcionar)
+          await ctx.runMutation(api.messages.create, {
+            chatId: id,
+            role: "assistant",
+            parts: assistantParts,
+          });
+
+          // Telemetry: Save telemetry data
+          try {
+            const usage = result.usage as any;
+
+            // Try multiple property name variations for compatibility
+            // Vercel AI SDK can return: inputTokens/outputTokens OR promptTokens/completionTokens
+            const promptTokens =
+              usage?.promptTokens ||
+              usage?.prompt_tokens ||
+              usage?.inputTokens ||
+              0;
+            const completionTokens =
+              usage?.completionTokens ||
+              usage?.completion_tokens ||
+              usage?.outputTokens ||
+              0;
+            const totalTokens =
+              usage?.totalTokens ||
+              usage?.total_tokens ||
+              promptTokens + completionTokens;
+
+            const costUSD = calculateCost(
+              MAIN_CHAT_MODEL,
+              promptTokens,
+              completionTokens
+            );
+
+            await ctx.runMutation(api.telemetry.create, {
+              chatId: id,
+              userId: chat.userId,
+              timestamp: startTime,
+              type: "chat_completion" as const,
+              model: MAIN_CHAT_MODEL,
+              provider: "openrouter",
+              question: userQuestion,
+              promptTokens,
+              completionTokens,
+              totalTokens,
+              costUSD: costUSD || undefined,
+              durationMs,
+              toolsCalled: toolsCalled.length > 0 ? toolsCalled : undefined,
+              toolCallCount: toolsCalled.length,
+              stepCount: result.steps?.length || 0,
+              finishReason: result.finishReason,
+              hasError: false,
+            });
+          } catch (telemetryError) {
+            console.error("Error saving telemetry:", telemetryError);
+            // Don't fail the whole operation if telemetry fails
+          }
+
+          // Get messages text
+          const messagesTexts = [];
+          for (const message of messages) {
+            const messageText = message.parts
+              .filter((part) => part.type === "text")
+              .map((part) => part.text)
+              .join(" ");
+            messagesTexts.push(messageText);
+          }
+          const lastMessage = assistantParts
+            .filter((part) => part.type === "text")
+            .map((part) => part.text)
+            .join(" ");
+          messagesTexts.push(lastMessage);
+
+          // Generate suggestions
+          try {
+            const suggestions = await generateSuggestions(
+              messagesTexts.slice(-6)
+            );
+            await ctx.runMutation(api.suggestions.upsert, {
+              chatId: id,
+              suggestions: suggestions,
+            });
+          } catch (error) {
+            console.error("Error generating suggestions:", error);
+          }
+
+          // Generate title
+          try {
+            const title = await ctx.runQuery(api.chats.getTitle, {
+              chatId: id,
+            });
+
+            if (!title) {
+              console.warn("Title not found for chat:", id);
+            } else if (messagesTexts.length < 3 && !title.includes("(Copia)")) {
+              const newTitle = await generateTitle(messagesTexts);
+              await ctx.runMutation(api.chats.updateTitle, {
+                chatId: id,
+                title: newTitle,
+              });
+            }
+          } catch (error) {
+            console.error("Error generating title:", error);
+          }
+        } catch (error) {
+          console.error("Critical error in onFinish:", error);
+        } finally {
+          // Always executes, even if there are errors above
+          // This guarantees that the chat never gets stuck
+          try {
+            await ctx.runMutation(api.chats.updateIsGenerating, {
+              chatId: id,
+              isGenerating: false,
+            });
+          } catch (updateError) {
+            // Log if even this fails (very rare)
+            console.error("Failed to update isGenerating:", updateError);
+          }
+        }
+      },
+    });
+
+    return result.toUIMessageStreamResponse({
+      headers: new Headers({
+        "Access-Control-Allow-Origin": "*",
+        Vary: "origin",
+      }),
+    });
+  }),
 });
 
 http.route({
-    path: "/api/stripe",
-    method: "POST",
-    handler: httpAction(async (ctx, request) => {
-        const signature: string = request.headers.get("stripe-signature") as string;
-        const result = await ctx.runAction(internal.stripe.fulfill, {
-            signature,
-            payload: await request.text(),
-        });
-        if (result.success) {
-            return new Response(null, {
-                status: 200,
-            });
-        } else {
-            return new Response("Webhook Error", {
-                status: 400,
-            });
-        }
-    }),
+  path: "/api/chat",
+  method: "OPTIONS",
+  handler: httpAction(async (_, request) => {
+    const headers = request.headers;
+    if (
+      headers.get("Origin") !== null &&
+      headers.get("Access-Control-Request-Method") !== null &&
+      headers.get("Access-Control-Request-Headers") !== null
+    ) {
+      return new Response(null, {
+        headers: new Headers({
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST",
+          "Access-Control-Allow-Headers":
+            "Content-Type, Digest, Authorization, User-Agent",
+          "Access-Control-Max-Age": "86400",
+        }),
+      });
+    } else {
+      return new Response();
+    }
+  }),
+});
+
+http.route({
+  path: "/api/stripe",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const signature: string = request.headers.get("stripe-signature") as string;
+    const result = await ctx.runAction(internal.stripe.fulfill, {
+      signature,
+      payload: await request.text(),
+    });
+    if (result.success) {
+      return new Response(null, {
+        status: 200,
+      });
+    } else {
+      return new Response("Webhook Error", {
+        status: 400,
+      });
+    }
+  }),
 });
 
 export default http;
