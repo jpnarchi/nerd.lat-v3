@@ -212,7 +212,7 @@ export const getByDateRange = query({
 });
 
 // Action to export telemetry data as CSV
-export const exportToCsv: any = action({
+export const exportToCsv = action({
   args: {
     userId: v.optional(v.id("users")),
     chatId: v.optional(v.id("chats")),

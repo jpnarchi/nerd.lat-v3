@@ -20,7 +20,7 @@ import { toast } from "sonner";
 export function TelemetryDashboard({ userId }: { userId?: string }) {
   const userStats = useQuery(
     api.telemetry.getUserStats,
-    userId ? { userId: userId as any } : undefined
+    userId ? { userId: userId as any } : "skip"
   );
   const recentTelemetry = useQuery(api.telemetry.getRecent, {
     limit: 20,
