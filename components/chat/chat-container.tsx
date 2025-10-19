@@ -145,12 +145,15 @@ export function ChatContainer({
 
         const lastUserMessage = lastMessage.parts.filter(part => part.type === 'text').map(part => part.text).join('');
 
-        if (safeInitialMessages.length === 1 || lastUserMessage.includes("Selected Element:")) {
+        if (safeInitialMessages.length === 1 || lastUserMessage.includes("Selected Element:") || lastUserMessage.includes("Sandpack Error:")) {
             setIsLoading(true);
             const content = lastMessage.parts.filter(part => part.type === 'text').map(part => part.text).join('');
 
             if (lastUserMessage.includes("Selected Element:")) {
                 // For Selected Element messages, send directly to AI without adding to frontend messages
+                sendMessageDirectly();
+            } else if (lastUserMessage.includes("Sandpack Error:")) {
+                // For Sandpack Error messages, send directly to AI without adding to frontend messages
                 sendMessageDirectly();
             } else {
                 // For regular messages, use the normal flow

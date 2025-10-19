@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { parseAttachmentsFromText } from "@/lib/utils";
 import Image from "next/image";
 import { UserIcon } from "@/components/global/icons";
-import { Database, File, FilePlus, SquareDashedMousePointer, SquareFunction } from "lucide-react";
+import { AlertCircle, AlertTriangle, Database, File, FilePlus, SquareDashedMousePointer, SquareFunction } from "lucide-react";
 import { Markdown } from "@/components/global/markdown";
 import { Attachments } from "./attachments";
 import { LoadingToolMessage } from "./tools/loading-tool-message";
@@ -87,6 +87,11 @@ export function ChatMessage({
                                             <div className="flex flex-row gap-2 items-center text-green-600">
                                                 <SquareDashedMousePointer className="size-4" />
                                                 <p>Elemento seleccionado</p>
+                                            </div>
+                                        ) : role === "user" && displayText.includes("Sandpack Error:") ? (
+                                            <div className="flex flex-row gap-2 items-center text-yellow-500">
+                                                <AlertTriangle className="size-4" />
+                                                <p>Corrige el error</p>
                                             </div>
                                         ) : (
                                             <>{displayText && <Markdown>{displayText}</Markdown>}</>
