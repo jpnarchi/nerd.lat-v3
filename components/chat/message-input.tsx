@@ -137,7 +137,7 @@ export const MessageInput = ({
                             value={input}
                             onChange={e => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            placeholder="Envía un mensaje..."
+                            placeholder="Describe tu plataforma..."
                             className="w-full bg-transparent dark:bg-transparent border-0 resize-none focus-visible:outline-none focus-visible:ring-0 p-2 min-h-[28px] max-h-[120px] placeholder:text-muted-foreground rounded-md flex-1 overflow-y-auto"
                             rows={1}
                             disabled={isLoading || isUploading || disabled}
@@ -198,7 +198,7 @@ export const MessageInput = ({
                                 <Button
                                     type="button"
                                     size="icon"
-                                    className="h-8 w-8 rounded-full cursor-pointer"
+                                    className="h-8 w-8 rounded-full cursor-pointer bg-green-600 hover:bg-green-500 text-white"
                                     disabled={disabled}
                                     onClick={() => {
                                         stop();
@@ -214,7 +214,7 @@ export const MessageInput = ({
                                 <Button
                                     type="submit"
                                     size="icon"
-                                    className="h-8 w-8 rounded-full cursor-pointer"
+                                    className={`h-8 w-8 rounded-full cursor-pointer ${(input.trim() || files.length > 0) && !disabled && !isTranscribing ? "bg-green-600 hover:bg-green-500 text-white" : ''}`}
                                     disabled={(!input.trim() && files.length === 0) || disabled || isTranscribing}
                                 >
                                     <ArrowUpIcon />

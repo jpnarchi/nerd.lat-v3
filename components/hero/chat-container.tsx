@@ -12,6 +12,9 @@ import { Footer } from "../global/footer";
 import { createPromptWithAttachments } from "@/lib/utils";
 import { PricingPopup } from "../pricing/pricing-popup";
 import { PromptSuggestions } from "./prompt-suggestions";
+import CapabilityWidgets from "./capability-widgets";
+import { VideoSection } from "./video-section";
+import { ScrollArea } from "../ui/scroll-area";
 
 export function ChatContainer() {
     const { isSignedIn } = useAuth();
@@ -129,11 +132,11 @@ export function ChatContainer() {
 
     return (
         <>
-            <div className="flex flex-col h-[calc(100dvh-4rem)] bg-background">
+            <ScrollArea className="flex flex-col h-[calc(100dvh-4rem)] bg-background">
                 <AnimatePresence mode="wait">
                     <motion.div
                         key="initial-state"
-                        className="flex-1 flex flex-col items-center justify-center gap-4 pb-8"
+                        className="flex-1 flex flex-col items-center justify-center gap-4 pb-8 py-32 lg:py-42"
                         initial={{ opacity: 1 }}
                         exit={{
                             opacity: 0,
@@ -149,8 +152,9 @@ export function ChatContainer() {
                                 transition: { duration: 0.2, ease: "easeInOut" }
                             }}
                         >
-                            Crea tu página
+                            Crea tu plataforma
                         </motion.p>
+                        <CapabilityWidgets />
                         <motion.div
                             className="w-full"
                             exit={{
@@ -187,8 +191,9 @@ export function ChatContainer() {
                         </motion.div>
                     </motion.div>
                 </AnimatePresence>
+                <VideoSection />
                 <Footer />
-            </div>
+            </ScrollArea>
             <PricingPopup
                 isOpen={showPricingPopup}
                 onOpenChange={setShowPricingPopup}
