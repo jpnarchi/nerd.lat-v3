@@ -27,7 +27,7 @@ export function MessageInput({
     setFiles: React.Dispatch<React.SetStateAction<File[]>>,
     fileInputRef: React.RefObject<HTMLInputElement | null>,
 }) {
-    const { getToken } = useAuth();
+    const { getToken, isSignedIn } = useAuth();
     const [isTranscribing, setIsTranscribing] = useState(false);
     const [isEnhancing, setIsEnhancing] = useState(false);
 
@@ -172,27 +172,29 @@ export function MessageInput({
                             disabled={isLoading || isEnhancing}
                         />
                         <div className="flex gap-2 justify-end items-center mt-2 flex-shrink-0">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        type="button"
-                                        size="icon"
-                                        variant="ghost"
-                                        className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-                                        onClick={handleEnhancePrompt}
-                                        disabled={!input.trim() || input.length > 300 || isLoading || isTranscribing || isEnhancing}
-                                    >
-                                        {isEnhancing ? (
-                                            <LoaderIcon />
-                                        ) : (
-                                            <Sparkles className="h-4 w-4" />
-                                        )}
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent side="top">
-                                    {input.length > 300 ? "Máximo 300 caracteres" : "Mejorar prompt"}
-                                </TooltipContent>
-                            </Tooltip>
+                            {isSignedIn && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                            onClick={handleEnhancePrompt}
+                                            disabled={!input.trim() || input.length > 300 || isLoading || isTranscribing || isEnhancing}
+                                        >
+                                            {isEnhancing ? (
+                                                <LoaderIcon />
+                                            ) : (
+                                                <Sparkles className="h-4 w-4" />
+                                            )}
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">
+                                        {input.length > 300 ? "Máximo 300 caracteres" : "Mejorar prompt"}
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
 
                             <MicrophoneButton
                                 isDisabled={isLoading}
