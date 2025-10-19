@@ -1197,15 +1197,15 @@ http.route({
             const { text } = await generateText({
                 model: openrouter("google/gemini-2.5-flash"),
                 prompt: `
-Eres un experto en optimizar prompts para asistentes de IA especializados en desarrollo web.
+Eres un experto en expandir y mejorar prompts de manera natural.
 
 Prompt original del usuario: ${prompt}
 
 Mejora este prompt siguiendo estas directrices:
 - Conserva el idioma original del usuario
 - Elimina comillas dobles y simples del resultado
-- Añade especificaciones técnicas relevantes para desarrollo web
-- Mantén la intención original pero hazla más precisa y actionable
+- Expande el prompt del usuario de manera natural y fluida
+- Mantén la intención original pero hazla más clara y detallada
 - Limita la respuesta a máximo 4 oraciones concisas
 - Si el prompt ya es específico, haz mejoras sutiles para mayor claridad
 
