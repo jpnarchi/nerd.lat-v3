@@ -79,7 +79,7 @@ export function MessageInput({
 
     return (
         <div className="flex-shrink-0 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-            <div className="flex justify-center p-4 pb-4">
+            <div className="flex justify-center p-4 pb-2">
                 <form onSubmit={handleSubmit} className="flex flex-row gap-2 relative items-end w-full max-w-lg">
                     <div className="relative flex-1 min-h-[44px] p-2 rounded-xl border-2 border-input bg-[#171717] dark:bg-[#171717] focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/20 transition-colors flex flex-col">
                         {/* Hidden file input */}

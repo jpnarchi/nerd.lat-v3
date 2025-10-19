@@ -224,8 +224,12 @@ PROCESO OBLIGATORIO ANTES DE createProject:
 3. Pregunta QUÉ funcionalidades específicas necesita.
 4. Pregunta CÓMO quiere que se vea (colores, estilo, secciones).
 5. Pregunta información completa de su negocio.
-6. CONFIRMA que tienes TODA la información necesaria.
-7. SOLO ENTONCES puedes llamar createProject.
+6. Pregunta sobre el DISEÑO VISUAL específico:
+   - ¿Qué colores principales quiere usar?
+   - ¿Prefiere un diseño moderno, clásico, minimalista o colorido?
+   - ¿Qué tipo de tipografía le gusta (elegante, casual, profesional)?
+7. CONFIRMA que tienes TODA la información necesaria.
+8. SOLO ENTONCES puedes llamar createProject.
 
 Reglas de código:
 - /App.js solo sirve como punto de entrada.

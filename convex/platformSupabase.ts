@@ -529,3 +529,56 @@ export const getExpiredChats = internalMutation({
         );
     },
 });
+
+export const saveStripeCredentials = action({
+    args: {
+        publishableKey: v.string(),
+        secretKey: v.string(),
+        webhookSecret: v.string(),
+        projectId: v.string(),
+    },
+    handler: async (ctx, args): Promise<any> => {
+        const user = await ctx.runQuery(api.users.getUserInfo, {});
+
+        if (!user) {
+            throw new Error("User not found");
+        }
+
+        if (!args.projectId) {
+            throw new Error("Project ID is required");
+        }
+
+        // Save Stripe credentials as secrets in Supabase
+        const response = await fetchWithAuth(ctx, `https://api.supabase.com/v1/projects/${args.projectId}/secrets`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify([
+                {
+                    name: 'STRIPE_PUBLISHABLE_KEY',
+                    value: args.publishableKey
+                },
+                {
+                    name: 'STRIPE_SECRET_KEY',
+                    value: args.secretKey
+                },
+                {
+                    name: 'STRIPE_WEBHOOK_SECRET',
+                    value: args.webhookSecret
+                }
+            ])
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Supabase secrets API error:', errorText);
+            return {
+                success: false,
+                error: errorText,
+            };
+        }
+
+        return { success: true };
+    },
+});

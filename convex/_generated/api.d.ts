@@ -21,7 +21,6 @@ import type * as messages from "../messages.js";
 import type * as platformSupabase from "../platformSupabase.js";
 import type * as stripe from "../stripe.js";
 import type * as suggestions from "../suggestions.js";
-import type * as supabase from "../supabase.js";
 import type * as templates from "../templates.js";
 import type * as users from "../users.js";
 import type * as vercel from "../vercel.js";
@@ -43,7 +42,6 @@ declare const fullApi: ApiFromModules<{
   platformSupabase: typeof platformSupabase;
   stripe: typeof stripe;
   suggestions: typeof suggestions;
-  supabase: typeof supabase;
   templates: typeof templates;
   users: typeof users;
   vercel: typeof vercel;

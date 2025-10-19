@@ -24,7 +24,7 @@ export function ConnectStripe({
     const [secretKey, setSecretKey] = useState("");
     const [webhookSecret, setWebhookSecret] = useState("");
 
-    const saveStripeCredentials = useAction(api.supabase.saveStripeCredentials);
+    const saveStripeCredentials = useAction(api.platformSupabase.saveStripeCredentials);
     const supabaseProjectId = useQuery(api.chats.getSupabaseProjectId, { chatId: id });
 
     const handleSave = async () => {

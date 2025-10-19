@@ -38,7 +38,7 @@ export function ChatContainer({
     const updateIsGenerating = useMutation(api.chats.updateIsGenerating);
     const updateSupabaseProjectIdForChat = useMutation(api.chats.updateSupabaseProjectIdForChat);
     const saveRedirectUrl = useAction(api.platformSupabase.saveRedirectUrl);
-    const getSupabaseAnonKey = useAction(api.supabase.getSupabaseAnonKey);
+    const getSupabaseAnonKey = useAction(api.platformSupabase.getSupabaseAnonKey);
     const suggestions = useQuery(api.suggestions.getAll, { chatId: id });
     const isGenerating = useQuery(api.chats.getIsGenerating, { chatId: id });
     const currentVersion = useQuery(api.chats.getCurrentVersion, { chatId: id });

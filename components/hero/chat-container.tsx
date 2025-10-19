@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Footer } from "../global/footer";
 import { createPromptWithAttachments } from "@/lib/utils";
 import { PricingPopup } from "../pricing/pricing-popup";
+import { PromptSuggestions } from "./prompt-suggestions";
 
 export function ChatContainer() {
     const { isSignedIn } = useAuth();
@@ -19,6 +20,7 @@ export function ChatContainer() {
     const [files, setFiles] = useState<File[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [showPricingPopup, setShowPricingPopup] = useState(false);
+    const [suggestionsDisabled, setSuggestionsDisabled] = useState(false);
 
     const router = useRouter();
     const user = useQuery(api.users.getUserInfo);
@@ -45,7 +47,7 @@ export function ChatContainer() {
         }
     }, [input, isSignedIn]);
 
-    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>, inputOverride?: string) => {
         e.preventDefault();
         if (!isSignedIn) {
             router.push('/sign-in');
@@ -59,8 +61,10 @@ export function ChatContainer() {
         }
 
         setIsLoading(true);
+        const actualInput = inputOverride !== undefined ? inputOverride : input;
+
         try {
-            if (input.trim() || files.length > 0) {
+            if (actualInput.trim() || files.length > 0) {
                 const chatId = await createChat();
 
                 // create message 
@@ -71,7 +75,7 @@ export function ChatContainer() {
                 });
 
                 const fileUrls = [];
-                let prompt = input
+                let prompt = actualInput
 
                 // check if files are present 
                 if (files.length > 0) {
@@ -163,6 +167,22 @@ export function ChatContainer() {
                                 files={files}
                                 setFiles={setFiles}
                                 fileInputRef={fileInputRef}
+                            />
+                        </motion.div>
+                        <motion.div
+                            className="w-full"
+                            exit={{
+                                y: 20,
+                                opacity: 0,
+                                transition: { duration: 0.3, delay: 0.1, ease: "easeInOut" }
+                            }}
+                        >
+                            <PromptSuggestions
+                                suggestions={['Crea una tienda', 'Crea un CRM', 'Crea un ERP']}
+                                setInput={setInput}
+                                handleSubmit={handleSubmit}
+                                disabled={suggestionsDisabled}
+                                onSuggestionClick={() => setSuggestionsDisabled(true)}
                             />
                         </motion.div>
                     </motion.div>
