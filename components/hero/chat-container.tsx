@@ -15,6 +15,7 @@ import { PromptSuggestions } from "./prompt-suggestions";
 import CapabilityWidgets from "./capability-widgets";
 import { VideoSection } from "./video-section";
 import { ScrollArea } from "../ui/scroll-area";
+import { ChevronDown } from "lucide-react";
 
 export function ChatContainer() {
     const { isSignedIn } = useAuth();
@@ -24,6 +25,8 @@ export function ChatContainer() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [showPricingPopup, setShowPricingPopup] = useState(false);
     const [suggestionsDisabled, setSuggestionsDisabled] = useState(false);
+    const [scrollArrowOpacity, setScrollArrowOpacity] = useState(1);
+    const scrollAreaRef = useRef<HTMLDivElement>(null);
 
     const router = useRouter();
     const user = useQuery(api.users.getUserInfo);
@@ -49,6 +52,32 @@ export function ChatContainer() {
             localStorage.setItem('nerd-lat-draft', input);
         }
     }, [input, isSignedIn]);
+
+    // Handle scroll detection
+    useEffect(() => {
+        const scrollElement = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+
+        if (!scrollElement) return;
+
+        const handleScroll = () => {
+            const scrollTop = scrollElement.scrollTop;
+            // Fade out arrow if user has scrolled down more than 100px
+            setScrollArrowOpacity(scrollTop < 100 ? 1 : 0);
+        };
+
+        scrollElement.addEventListener('scroll', handleScroll);
+        return () => scrollElement.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    const scrollToContent = () => {
+        const scrollElement = scrollAreaRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+        if (scrollElement) {
+            scrollElement.scrollTo({
+                top: 600,
+                behavior: 'smooth'
+            });
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>, inputOverride?: string) => {
         e.preventDefault();
@@ -132,11 +161,11 @@ export function ChatContainer() {
 
     return (
         <>
-            <ScrollArea className="flex flex-col h-[calc(100dvh-4rem)] bg-background">
+            <ScrollArea ref={scrollAreaRef} className="flex flex-col h-[calc(100dvh-4rem)] bg-background">
                 <AnimatePresence mode="wait">
                     <motion.div
                         key="initial-state"
-                        className="flex-1 flex flex-col items-center justify-center gap-4 pb-8 py-32 lg:py-42"
+                        className="flex-1 flex flex-col items-center justify-center gap-4 pb-8 h-[calc(100dvh-4rem)] sm:py-24"
                         initial={{ opacity: 1 }}
                         exit={{
                             opacity: 0,
@@ -189,11 +218,34 @@ export function ChatContainer() {
                                 onSuggestionClick={() => setSuggestionsDisabled(true)}
                             />
                         </motion.div>
+
                     </motion.div>
                 </AnimatePresence>
                 <VideoSection />
                 <Footer />
             </ScrollArea>
+
+            {/* Fixed Scroll Down Arrow at bottom of screen */}
+            <motion.button
+                animate={{
+                    opacity: scrollArrowOpacity,
+                    y: [0, 5, 0]
+                }}
+                transition={{
+                    opacity: { duration: 0.3 },
+                    y: {
+                        duration: 1.5,
+                        repeat: Infinity,
+                        ease: "easeInOut"
+                    }
+                }}
+                onClick={scrollToContent}
+                aria-label="Scroll down to view video"
+                className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 bg-black/20 backdrop-blur-sm rounded-full p-2 hover:bg-black/30 transition-colors"
+            >
+                <ChevronDown className="w-5 h-5 text-white" />
+            </motion.button>
+
             <PricingPopup
                 isOpen={showPricingPopup}
                 onOpenChange={setShowPricingPopup}
